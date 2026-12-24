@@ -15,9 +15,12 @@
     var box = $('#misty'), list = jobs ? jobs.misty.filter(function (t) { return !t.cleared || (t.out && t.s === 'held'); }) : [];
     box.hidden = !list.length; if (!list.length) return;
     box.innerHTML = '<h3>Misty\'s tasks</h3>' + list.map(function (t) {
+      // Put live / Undo for her changes live only here (her app has no requests menu).
       var b = t.out && t.s === 'held' ? '<button class="go" data-a="ok" data-t="' + t.id + '">OK</button><button class="no" data-a="no" data-t="' + t.id + '">No</button>'
+        : t.s === 'ready' ? '<button class="go" data-a="live" data-t="' + t.id + '">Put live</button><button data-a="clear" data-t="' + t.id + '">Seen</button>'
+        : t.s === 'live' ? '<button class="no" data-a="undo" data-t="' + t.id + '">Undo</button><button data-a="clear" data-t="' + t.id + '">Seen</button>'
         : '<button data-a="clear" data-t="' + t.id + '">Seen</button>' + (t.up ? '' : '<button data-a="up" data-t="' + t.id + '">Move up</button>');
-      return '<div class="mt"><span>' + esc(t.title) + (t.out ? ' <span class="tag h">outside her apps</span>' : '') + ' <span class="tag">' + esc(t.s) + '</span></span>' + b + '</div>';
+      return '<div class="mt"><span>' + esc(t.title) + (t.say ? ' <span class="small">' + esc(t.say) + '</span>' : '') + (t.out ? ' <span class="tag h">outside her apps</span>' : '') + ' <span class="tag">' + esc(t.s) + '</span></span>' + b + '</div>';
     }).join('');
   }
   $('#misty').onclick = function (e) {
@@ -163,6 +166,7 @@
     if (m.re) delete waiting[m.re];
     if (m.t === 'reply' || m.t === 'err' || m.t === 'made') { chat.push({ w: 'dob', x: m.text, ticket: m.ticket || null }); saveChat(); if (m.t !== 'reply') toast(m.text); }
     if (m.t === 'jobs') { jobs = m; mistyCard(); }
+    if (m.t === 'wrongkey') { $('#main').innerHTML = '<div class="card">This phone\'s Dobby holds Misty\'s link, sir, not yours. Open your own Dobby install link once to fix it.</div>'; return; }
     route(true);
   });
 
@@ -170,7 +174,7 @@
   function route(soft) {
     var h = location.hash.replace(/^#\/?/, '');
     var k = h.match(/^key\/([A-Za-z0-9_-]{40,})$/);
-    if (k) { DobbyLink.setKey(k[1]); history.replaceState(null, '', location.pathname + '#/talk'); DobbyLink.start().then(function () { send({ t: 'jobs' }); }); toast('Linked to Dobby.'); h = 'talk'; }
+    if (k) { DobbyLink.setKey(k[1]); history.replaceState(null, '', location.pathname + '#/talk'); DobbyLink.start().then(function () { send({ t: 'jobs' }).catch(function () {}); }); toast('Linked to Dobby.'); h = 'talk'; }
     if (!DobbyLink.key()) { $('#main').innerHTML = '<div class="card">Open the install link from the Lenovo once to link this phone.</div>'; return; }
     var p = /^(talk|jobs|new)$/.test(h) ? h : 'talk';
     document.querySelectorAll('nav a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-p') === p); });
