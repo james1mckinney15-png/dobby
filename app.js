@@ -25,42 +25,106 @@
     b.disabled = true; send({ t: b.getAttribute('data-a'), task: b.getAttribute('data-t') }).then(function () { toast('Sent.'); });
   };
 
-  // ---------- Talk ----------
-  function talk() {
-    var m = $('#main');
-    m.innerHTML = '<div class="log" id="log"></div><div class="bar"><textarea id="say" placeholder="Talk to Dobby"></textarea><button class="go" id="go">Send</button></div>';
-    drawLog();
-    var say = $('#say');
-    function fit() { say.style.height = '42px'; say.style.height = Math.min(140, Math.max(42, say.scrollHeight + 2)) + 'px'; }
-    say.oninput = fit;
-    $('#go').onclick = function () {
-      var t = say.value.trim(); if (!t) return;
-      say.value = ''; fit(); buzz();
-      // show the bubble at once; it turns solid when the relay takes it, or the text goes back in the box if it can't be sent
-      var p = { x: t }; pend.push(p); drawLog();
-      send({ t: 'chat', text: t }).then(function (id) { pend.splice(pend.indexOf(p), 1); chat.push({ w: 'me', x: t, id: id }); waiting[id] = Date.now(); saveChat(); drawLog(); },
-        function () { pend.splice(pend.indexOf(p), 1); drawLog(); if (!say.value) { say.value = t; fit(); } });
-    };
-    $('#say').onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#go').click(); } };
+  // ---------- Talk: elf lab scene on top (elf-lab.js), Dobby's reply in a bubble on the elf, last sent line, prompt bar ----------
+  var GREET = [
+    'Master is back! Dobby has kept the lab warm, sir.',
+    'Dobby is here, sir. What shall Dobby do?',
+    'Good to see you, master. Dobby is ready for work.',
+    'Dobby bows low. Welcome back, sir!',
+    'Master has come to the lab! Dobby is very glad.',
+    'Dobby has his sleeves rolled up, sir. Give him a job.',
+    'Hello, master! Dobby is all ears, both of them.',
+    'Dobby was just tidying the potions, sir. What is it?',
+    'Sir! Dobby hoped master would stop by.',
+    'Dobby is listening, master. Say it however it comes.',
+    'Ready when master is. Dobby is not going anywhere.',
+    'Dobby can turn real work into a job-box ticket, sir. Just say it.',
+    'Master needs something? Dobby is quick about it.',
+    'Dobby has stirred the cauldron and swept the floor, sir. Ready.',
+    'Hello, sir! Dobby is warmed up and eager.',
+    'Dobby is honored, master. What shall it be today?',
+    'Back again, sir! Dobby missed master.',
+    'Dobby is standing by, master. Just say the word.',
+    'A small job or a big one, sir? Dobby likes both.',
+    'Dobby keeps the job box humming, master. Ask him anything.',
+    'Master! Dobby was reading up on new tricks.',
+    'Dobby tips his cap to master.',
+    'Hello, master. The fire is lit and Dobby is ready.',
+    'Dobby has fresh ink and fresh ideas, sir.',
+    'Master is here, and Dobby could not be happier.',
+    'Dobby will write it up plain, sir, before he builds a thing.',
+    'Hello, sir! No job is too small for Dobby.',
+    'Dobby waves both hands. Welcome, master!',
+    'Tell Dobby what is wanted, sir, and he will see to it.',
+    'Dobby is at master\'s service, as always.',
+    'Sir! Dobby has dusted every shelf. What next?',
+    'Good day, master. Dobby is eager as ever.',
+    'Dobby is ready to fetch, fix or build, sir.',
+    'Master calls, Dobby comes. What is it, sir?',
+    'Hello again, master. Dobby saved you a seat by the fire.',
+    'Dobby can check the jobs, start a ticket, or just talk, sir.',
+    'Dobby straightens up and smiles. Hello, master!',
+    'The lab is quiet, sir. Dobby would love a job.',
+    'Dobby is delighted to see master. What can he do?',
+    'Hello, sir! Dobby is careful with big jobs and quick with small ones.'
+  ];
+  var GREET_RECENT = 'dobby-app-greet-recent';
+  function pickGreeting() {
+    var seen = []; try { seen = JSON.parse(localStorage.getItem(GREET_RECENT) || '[]'); } catch (e) {}
+    var pool = []; for (var i = 0; i < GREET.length; i++) if (seen.indexOf(i) < 0) pool.push(i);
+    var n = pool[Math.floor(Math.random() * pool.length)];
+    seen.push(n); try { localStorage.setItem(GREET_RECENT, JSON.stringify(seen.slice(-15))); } catch (e) {}
+    return GREET[n];
   }
-  function drawLog() {
-    var l = $('#log'); if (!l) return;
-    // only messages that arrived since the last draw get the pop-in; the first draw of the page is still
-    var from = shown < 0 ? chat.length : shown, fresh = chat.length > from; shown = chat.length;
-    l.innerHTML = (chat.length || pend.length ? '' : '<div class="empty">Say anything. Real work becomes a job-box ticket.</div>') + chat.map(function (c, i) {
-      var nw = i >= from && c.w !== 'me' ? ' new' : '';
-      var h = '<div class="b ' + (c.w === 'me' ? 'me' : 'dob') + nw + '">' + esc(c.x) + '</div>';
-      if (c.ticket) h += '<div class="card' + nw + '"><h4>' + esc(c.ticket.title) + '</h4><div class="small">' + esc(c.ticket.kind || 'other') + ' · ' + esc(c.ticket.size || 'medium') + '</div><p class="small">' + esc(c.ticket.body) + '</p>' +
-        (c.made ? '<div class="small">In the job box.</div>' : '<button class="go" data-mk="' + i + '">Make ticket</button> <button data-ed="' + i + '">Edit</button>') + '</div>';
-      return h;
-    }).join('') + pend.map(function (p) { return '<div class="b me sending">' + esc(p.x) + '</div>'; }).join('') +
-      (Object.keys(waiting).length ? '<div class="b dob wait" aria-label="Dobby is thinking"><span class="dots"><i></i><i></i><i></i></span></div>' : '');
-    l.onclick = function (e) {
-      var mk = e.target.closest('[data-mk]'), ed = e.target.closest('[data-ed]');
-      if (mk) { var c = chat[+mk.getAttribute('data-mk')]; mk.disabled = true; send({ t: 'new', title: c.ticket.title, body: c.ticket.body, kind: c.ticket.kind, size: c.ticket.size, visible: true }).then(function () { c.made = 1; saveChat(); }); }
-      if (ed) { var c2 = chat[+ed.getAttribute('data-ed')]; draft = c2.ticket; location.hash = '#/new'; }
-    };
-    window.scrollTo({ top: document.body.scrollHeight, behavior: fresh || pend.length ? 'smooth' : 'auto' });
+  var ec = null, openAt = 0, greet = '';
+  function thinking() { var n = Date.now(), k = Object.keys(waiting).filter(function (id) { return n - waiting[id] < 300000; }); return k.length > 0 || pend.length > 0; }
+  function elfMode() {
+    if (jobs && ((jobs.queue || []).some(function (r) { return r.held; }) || (jobs.misty || []).some(function (t) { return t.out && t.s === 'held'; }))) return 'drew';
+    if (jobs && jobs.hold) return 'limit';
+    if (thinking() || (jobs && jobs.running && jobs.running.length)) return 'work';
+    return 'idle';
+  }
+  function ticketCard(c, i) {
+    return '<div class="elc-card"><b>' + esc(c.ticket.title) + '</b><div class="small">' + esc(c.ticket.kind || 'other') + ' · ' + esc(c.ticket.size || 'medium') + '</div><div class="small">' + esc(c.ticket.body) + '</div>' +
+      (c.made ? '<div class="elc-note">In the job box.</div>' : '<button data-mk="' + i + '">Make ticket</button><button class="sec" data-ed="' + i + '">Edit</button>') + '</div>';
+  }
+  function talk() {
+    openAt = chat.length; greet = pickGreeting();
+    ec = ElfChat.mount($('#main'), { placeholder: 'Talk to Dobby', enterSends: true, mode: elfMode(), onSend: sendChat, history: historyHtml });
+    ec.root.addEventListener('click', onCards);
+    drawLog(true);
+  }
+  function sendChat(t) {
+    buzz();
+    // the line shows at once; it is saved when the relay takes it, or goes back in the box if it can't be sent
+    var p = { x: t }; pend.push(p); drawLog();
+    send({ t: 'chat', text: t }).then(function (id) { pend.splice(pend.indexOf(p), 1); chat.push({ w: 'me', x: t, id: id }); waiting[id] = Date.now(); saveChat(); drawLog(); },
+      function () { pend.splice(pend.indexOf(p), 1); drawLog(); if (ec && !ec.textarea.value) ec.textarea.value = t; });
+  }
+  function onCards(e) {
+    var mk = e.target.closest('[data-mk]'), ed = e.target.closest('[data-ed]');
+    if (mk) { var c = chat[+mk.getAttribute('data-mk')]; mk.disabled = true; send({ t: 'new', title: c.ticket.title, body: c.ticket.body, kind: c.ticket.kind, size: c.ticket.size, visible: true }).then(function () { c.made = 1; saveChat(); drawLog(); }, function () { mk.disabled = false; }); }
+    if (ed) { var c2 = chat[+ed.getAttribute('data-ed')]; draft = c2.ticket; location.hash = '#/new'; }
+  }
+  function historyHtml() {
+    if (!chat.length) return '<div class="empty">Nothing yet, sir.</div>';
+    return chat.map(function (c, i) {
+      return '<div class="m ' + (c.w === 'me' ? 'me' : 'dob') + '">' + esc(c.x) + '</div>' + (c.ticket ? ticketCard(c, i) : '');
+    }).join('');
+  }
+  function drawLog(first) {
+    if (!ec || !ec.alive()) return;
+    ec.setMode(elfMode());
+    var lastMe = null, lastDob = -1;
+    for (var i = openAt; i < chat.length; i++) { if (chat[i].w === 'me') lastMe = chat[i].x; else lastDob = i; }
+    if (pend.length) lastMe = pend[pend.length - 1].x;
+    ec.last(lastMe, 'Your last message shows here. Real work becomes a job-box ticket.');
+    var html, key;
+    if (thinking()) { html = '<span class="elc-dots" aria-label="Dobby is thinking"><i></i><i></i><i></i></span>'; key = 'wait'; }
+    else if (lastDob >= 0) { var c = chat[lastDob]; html = esc(c.x) + (c.ticket ? ticketCard(c, lastDob) : ''); key = lastDob + ':' + (c.made ? 1 : 0); }
+    else { html = esc(greet); key = 'greet'; }
+    if (key !== drawLog.key || first) { var quiet = !first && drawLog.key && drawLog.key.split(':')[0] === key.split(':')[0]; drawLog.key = key; ec.bubble(html, { quiet: quiet }); }
+    ec.refreshHistory();
   }
 
   // ---------- Jobs ----------
@@ -111,7 +175,9 @@
     document.querySelectorAll('nav a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-p') === p); });
     if (soft && p === page && p === 'new') return;   // don't wipe a half-typed ticket
     if (soft && p === 'talk' && page === 'talk') { drawLog(); return; }
-    var moved = p !== page || !soft; page = p; if (p === 'talk' && moved) shown = -1;
+    var moved = p !== page || !soft; page = p;
+    document.body.classList.toggle('talkmode', p === 'talk');
+    if (ec && p !== 'talk') { ec.destroy(); ec = null; }
     ({ talk: talk, jobs: jobsPage, new: newPage })[p]();
     // slide the new page in (CSS keyframe on transform/opacity; not View Transitions, which swallow taps)
     if (moved) { var mn = $('#main'); mn.classList.remove('enter'); void mn.offsetWidth; mn.classList.add('enter'); clearTimeout(route.k); route.k = setTimeout(function () { mn.classList.remove('enter'); }, 260); }
