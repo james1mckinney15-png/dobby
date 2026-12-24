@@ -1,9 +1,10 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1d2330">
+<meta name="app-version" content="dobby-6">
 <meta name="color-scheme" content="dark">
 <title>Dobby</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,11 +12,12 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header><b>Dobby</b><span id="dot" title="Link"></span>
+<header><b>Dobby</b><span id="dot" title="Link"></span><small class="ver" data-app-version title="Dobby version"></small>
 <nav><a href="#/talk" data-p="talk">Talk</a><a href="#/jobs" data-p="jobs">Jobs</a><a href="#/new" data-p="new">New</a></nav></header>
 <section id="misty" hidden></section>
 <main id="main"></main>
 <div id="toast" hidden></div>
+<script src="ver.js"></script>
 <script src="wire.js"></script>
 <script src="link.js"></script>
 <script src="elf-lab.js"></script>
