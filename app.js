@@ -90,7 +90,8 @@
   }
   function talk() {
     openAt = chat.length; greet = pickGreeting();
-    ec = ElfChat.mount($('#main'), { placeholder: 'Talk to Dobby', enterSends: true, mode: elfMode(), onSend: sendChat, history: historyHtml });
+    if (ec) ec.destroy();
+    ec =ElfChat.mount($('#main'), { placeholder: 'Talk to Dobby', enterSends: true, mode: elfMode(), onSend: sendChat, history: historyHtml });
     ec.root.addEventListener('click', onCards);
     drawLog(true);
   }
@@ -118,7 +119,7 @@
     var lastMe = null, lastDob = -1;
     for (var i = openAt; i < chat.length; i++) { if (chat[i].w === 'me') lastMe = chat[i].x; else lastDob = i; }
     if (pend.length) lastMe = pend[pend.length - 1].x;
-    ec.last(lastMe, 'Your last message shows here. Real work becomes a job-box ticket.');
+    ec.last(lastMe, 'Your last message shows here. Tap for earlier talk.');
     var html, key;
     if (thinking()) { html = '<span class="elc-dots" aria-label="Dobby is thinking"><i></i><i></i><i></i></span>'; key = 'wait'; }
     else if (lastDob >= 0) { var c = chat[lastDob]; html = esc(c.x) + (c.ticket ? ticketCard(c, lastDob) : ''); key = lastDob + ':' + (c.made ? 1 : 0); }
