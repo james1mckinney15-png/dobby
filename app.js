@@ -5,7 +5,8 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function toast(t) { var e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.k); toast.k = setTimeout(function () { e.hidden = true; }, 3000); }
   var CHAT = 'dobby-chat', chat = []; try { chat = JSON.parse(localStorage.getItem(CHAT) || '[]'); } catch (e) {}
-  var jobs = null, waiting = {}, page = 'talk';
+  var jobs = null, waiting = {}, page = 'talk', pend = [], shown = -1;
+  function buzz() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} }
   function saveChat() { chat = chat.slice(-80); localStorage.setItem(CHAT, JSON.stringify(chat)); }
   function send(o) { return DobbyLink.send(o).catch(function () { toast('Not sent. Check the signal.'); throw new Error('x'); }); }
 
@@ -29,33 +30,43 @@
     var m = $('#main');
     m.innerHTML = '<div class="log" id="log"></div><div class="bar"><textarea id="say" placeholder="Talk to Dobby"></textarea><button class="go" id="go">Send</button></div>';
     drawLog();
+    var say = $('#say');
+    function fit() { say.style.height = '42px'; say.style.height = Math.min(140, Math.max(42, say.scrollHeight + 2)) + 'px'; }
+    say.oninput = fit;
     $('#go').onclick = function () {
-      var t = $('#say').value.trim(); if (!t) return;
-      $('#say').value = '';
-      send({ t: 'chat', text: t }).then(function (id) { chat.push({ w: 'me', x: t, id: id }); waiting[id] = Date.now(); saveChat(); drawLog(); });
+      var t = say.value.trim(); if (!t) return;
+      say.value = ''; fit(); buzz();
+      // show the bubble at once; it turns solid when the relay takes it, or the text goes back in the box if it can't be sent
+      var p = { x: t }; pend.push(p); drawLog();
+      send({ t: 'chat', text: t }).then(function (id) { pend.splice(pend.indexOf(p), 1); chat.push({ w: 'me', x: t, id: id }); waiting[id] = Date.now(); saveChat(); drawLog(); },
+        function () { pend.splice(pend.indexOf(p), 1); drawLog(); if (!say.value) { say.value = t; fit(); } });
     };
     $('#say').onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#go').click(); } };
   }
   function drawLog() {
     var l = $('#log'); if (!l) return;
-    l.innerHTML = (chat.length ? '' : '<div class="empty">Say anything. Real work becomes a job-box ticket.</div>') + chat.map(function (c, i) {
-      var h = '<div class="b ' + (c.w === 'me' ? 'me' : 'dob') + '">' + esc(c.x) + '</div>';
-      if (c.ticket) h += '<div class="card"><h4>' + esc(c.ticket.title) + '</h4><div class="small">' + esc(c.ticket.kind || 'other') + ' · ' + esc(c.ticket.size || 'medium') + '</div><p class="small">' + esc(c.ticket.body) + '</p>' +
+    // only messages that arrived since the last draw get the pop-in; the first draw of the page is still
+    var from = shown < 0 ? chat.length : shown, fresh = chat.length > from; shown = chat.length;
+    l.innerHTML = (chat.length || pend.length ? '' : '<div class="empty">Say anything. Real work becomes a job-box ticket.</div>') + chat.map(function (c, i) {
+      var nw = i >= from && c.w !== 'me' ? ' new' : '';
+      var h = '<div class="b ' + (c.w === 'me' ? 'me' : 'dob') + nw + '">' + esc(c.x) + '</div>';
+      if (c.ticket) h += '<div class="card' + nw + '"><h4>' + esc(c.ticket.title) + '</h4><div class="small">' + esc(c.ticket.kind || 'other') + ' · ' + esc(c.ticket.size || 'medium') + '</div><p class="small">' + esc(c.ticket.body) + '</p>' +
         (c.made ? '<div class="small">In the job box.</div>' : '<button class="go" data-mk="' + i + '">Make ticket</button> <button data-ed="' + i + '">Edit</button>') + '</div>';
       return h;
-    }).join('') + (Object.keys(waiting).length ? '<div class="b dob wait">Dobby is thinking…</div>' : '');
+    }).join('') + pend.map(function (p) { return '<div class="b me sending">' + esc(p.x) + '</div>'; }).join('') +
+      (Object.keys(waiting).length ? '<div class="b dob wait" aria-label="Dobby is thinking"><span class="dots"><i></i><i></i><i></i></span></div>' : '');
     l.onclick = function (e) {
       var mk = e.target.closest('[data-mk]'), ed = e.target.closest('[data-ed]');
       if (mk) { var c = chat[+mk.getAttribute('data-mk')]; mk.disabled = true; send({ t: 'new', title: c.ticket.title, body: c.ticket.body, kind: c.ticket.kind, size: c.ticket.size, visible: true }).then(function () { c.made = 1; saveChat(); }); }
       if (ed) { var c2 = chat[+ed.getAttribute('data-ed')]; draft = c2.ticket; location.hash = '#/new'; }
     };
-    window.scrollTo(0, document.body.scrollHeight);
+    window.scrollTo({ top: document.body.scrollHeight, behavior: fresh || pend.length ? 'smooth' : 'auto' });
   }
 
   // ---------- Jobs ----------
   function jobsPage() {
     var m = $('#main');
-    if (!jobs) { m.innerHTML = '<div class="empty">Asking Dobby…</div>'; return; }
+    if (!jobs) { m.innerHTML = '<h2>Running</h2><div class="sk"></div><h2>Queue</h2><div class="sk"></div><div class="sk s"></div><div class="sk"></div>'; return; }
     function rows(a, f) { return a.length ? a.map(f).join('') : '<div class="empty">None.</div>'; }
     m.innerHTML = (jobs.hold ? '<div class="card">Paused: ' + esc(jobs.hold) + '</div>' : '') +
       '<h2>Running</h2>' + rows(jobs.running, function (r) { return '<div class="row"><span>' + esc(r.n) + '</span><span class="tag">' + esc(r.since || '') + '</span></div>'; }) +
@@ -63,7 +74,7 @@
       '<h2>Stopped</h2>' + rows(jobs.stopped, function (r) { return '<div class="row"><span>' + esc(r.n) + '<div class="small">' + esc(r.why) + '</div></span></div>'; }) +
       '<h2>Done</h2>' + rows(jobs.done, function (r) { return '<div class="row"><span>' + esc(r.n) + '<div class="small">' + esc(r.why) + '</div></span></div>'; }) +
       '<p class="small">Updated ' + new Date(jobs.at).toLocaleTimeString() + ' <button id="rf">Refresh</button></p>';
-    $('#rf').onclick = function () { send({ t: 'jobs' }); };
+    $('#rf').onclick = function () { var b = this; b.disabled = true; buzz(); send({ t: 'jobs' }).then(function () { setTimeout(function () { b.disabled = false; }, 1500); }, function () { b.disabled = false; }); };
   }
 
   // ---------- New ticket ----------
@@ -77,7 +88,7 @@
     $('#nsend').onclick = function () {
       var o = { t: 'new', title: $('#nt').value.trim(), body: $('#nb').value.trim(), kind: $('#nk').value, size: $('#ns').value, top: $('#np').checked, visible: $('#nv').checked };
       if (!o.title || !o.body) return toast('Title and task, sir.');
-      this.disabled = true; send(o).then(function () { toast('Sent to Dobby.'); });
+      var b = this; b.disabled = true; buzz(); send(o).then(function () { toast('Sent to Dobby.'); }, function () { b.disabled = false; });
     };
   }
 
@@ -100,9 +111,13 @@
     document.querySelectorAll('nav a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-p') === p); });
     if (soft && p === page && p === 'new') return;   // don't wipe a half-typed ticket
     if (soft && p === 'talk' && page === 'talk') { drawLog(); return; }
-    page = p; ({ talk: talk, jobs: jobsPage, new: newPage })[p]();
+    var moved = p !== page || !soft; page = p; if (p === 'talk' && moved) shown = -1;
+    ({ talk: talk, jobs: jobsPage, new: newPage })[p]();
+    // slide the new page in (CSS keyframe on transform/opacity; not View Transitions, which swallow taps)
+    if (moved) { var mn = $('#main'); mn.classList.remove('enter'); void mn.offsetWidth; mn.classList.add('enter'); clearTimeout(route.k); route.k = setTimeout(function () { mn.classList.remove('enter'); }, 260); }
   }
   window.addEventListener('hashchange', function () { route(false); });
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('nav a')) buzz(); }, true);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && DobbyLink.ready()) send({ t: 'jobs' }).catch(function () {}); });
   setInterval(function () { if (!document.hidden && DobbyLink.ready()) send({ t: 'jobs' }).catch(function () {}); }, 120000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
