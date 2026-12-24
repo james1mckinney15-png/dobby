@@ -15,12 +15,12 @@
     var box = $('#misty'), list = jobs ? jobs.misty.filter(function (t) { return !t.cleared || (t.out && t.s === 'held'); }) : [];
     box.hidden = !list.length; if (!list.length) return;
     box.innerHTML = '<h3>Misty\'s tasks</h3>' + list.map(function (t) {
-      // Put live / Undo for her changes live only here (her app has no requests menu).
+      // Put live / Undo for her changes live only here (her app has no requests menu). Take turns: a new kind of task joins the turns (ticket 1446).
       var b = t.out && t.s === 'held' ? '<button class="go" data-a="ok" data-t="' + t.id + '">OK</button><button class="no" data-a="no" data-t="' + t.id + '">No</button>'
         : t.s === 'ready' ? '<button class="go" data-a="live" data-t="' + t.id + '">Put live</button><button data-a="clear" data-t="' + t.id + '">Seen</button>'
         : t.s === 'live' ? '<button class="no" data-a="undo" data-t="' + t.id + '">Undo</button><button data-a="clear" data-t="' + t.id + '">Seen</button>'
-        : '<button data-a="clear" data-t="' + t.id + '">Seen</button>' + (t.up ? '' : '<button data-a="up" data-t="' + t.id + '">Move up</button>');
-      return '<div class="mt"><span>' + esc(t.title) + (t.say ? ' <span class="small">' + esc(t.say) + '</span>' : '') + (t.out ? ' <span class="tag h">outside her apps</span>' : '') + ' <span class="tag">' + esc(t.s) + '</span></span>' + b + '</div>';
+        : (t.ord ? '<button class="go" data-a="place" data-t="' + t.id + '">Take turns</button>' : '') + '<button data-a="clear" data-t="' + t.id + '">Seen</button>' + (t.up ? '' : '<button data-a="up" data-t="' + t.id + '">Move up</button>');
+      return '<div class="mt"><span>' + esc(t.title) + (t.say ? ' <span class="small">' + esc(t.say) + '</span>' : '') + (t.out ? ' <span class="tag h">outside her apps</span>' : '') + (t.ord ? ' <span class="tag h">new kind: waits for your order</span>' : t.edits ? ' <span class="tag">edit, placed by Dobby</span>' : '') + ' <span class="tag">' + esc(t.s) + '</span></span>' + b + '</div>';
     }).join('');
   }
   $('#misty').onclick = function (e) {
@@ -136,9 +136,9 @@
     var m = $('#main');
     if (!jobs) { m.innerHTML = '<h2>Running</h2><div class="sk"></div><h2>Queue</h2><div class="sk"></div><div class="sk s"></div><div class="sk"></div>'; return; }
     function rows(a, f) { return a.length ? a.map(f).join('') : '<div class="empty">None.</div>'; }
-    m.innerHTML = (jobs.hold ? '<div class="card">Paused: ' + esc(jobs.hold) + '</div>' : '') +
+    m.innerHTML = (jobs.stale ? '<div class="card small">' + esc(jobs.stale) + '</div>' : '') + (jobs.hold ? '<div class="card">Paused: ' + esc(jobs.hold) + '</div>' : '') +
       '<h2>Running</h2>' + rows(jobs.running, function (r) { return '<div class="row"><span>' + esc(r.n) + '</span><span class="tag">' + esc(r.since || '') + '</span></div>'; }) +
-      '<h2>Queue</h2>' + rows(jobs.queue, function (r, i) { return '<div class="row"><span>' + (i + 1) + '. ' + esc(r.n) + '</span>' + (r.who === 'misty' ? '<span class="tag m">Misty</span>' : '') + (r.held ? '<span class="tag h">waits for you</span>' : '') + '</div>'; }) +
+      '<h2>Queue</h2>' + rows(jobs.queue, function (r, i) { return '<div class="row"><span>' + (i + 1) + '. ' + esc(r.n) + '</span>' + (r.who === 'misty' ? '<span class="tag m">Misty</span>' : '') + (r.held ? '<span class="tag h">waits for you</span>' : '') + (r.ord ? '<span class="tag h">waits for your order</span>' : '') + '</div>'; }) +
       '<h2>Stopped</h2>' + rows(jobs.stopped, function (r) { return '<div class="row"><span>' + esc(r.n) + '<div class="small">' + esc(r.why) + '</div></span></div>'; }) +
       '<h2>Done</h2>' + rows(jobs.done, function (r) { return '<div class="row"><span>' + esc(r.n) + '<div class="small">' + esc(r.why) + '</div></span></div>'; }) +
       '<p class="small">Updated ' + new Date(jobs.at).toLocaleTimeString() + ' <button id="rf">Refresh</button></p>';

@@ -1,5 +1,5 @@
 // Keeps the app shell on the phone. Bump VERSION on every release. ntfy and relay traffic always goes to the network.
-const VERSION = 'dobby-6';
+const VERSION = 'dobby-7';
 const OWN = /^dobby-/;   // this app's caches; other apps on this github.io origin (Misty's Health, VibeCad) keep theirs
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'link.js', 'wire.js', 'ver.js', 'elf-lab.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const WAIT = 2000;       // a page open waits this long for the network, then starts from the saved copy

@@ -9,6 +9,15 @@
   var w = null, es = null, handlers = [], seen = {};
   try { (JSON.parse(localStorage.getItem(SEEN) || '[]')).forEach(function (s) { seen[s] = 1; }); } catch (e) {}
   function remember(sig) { seen[sig] = 1; var a = Object.keys(seen); if (a.length > 300) { a = a.slice(-200); seen = {}; a.forEach(function (s) { seen[s] = 1; }); } try { localStorage.setItem(SEEN, JSON.stringify(a)); } catch (e) {} }
+  // ntfy keeps a message as text only up to 4,096 bytes (bigger becomes a file the page can't read), so the listener splits a big
+  // reply into sealed parts {t:'_part', g, i, n, d}; each part is checked on its own, the whole is put back together here.
+  var parts = {};
+  function joinPart(p) {
+    var g = parts[p.g] = parts[p.g] || { n: p.n, d: [], at: Date.now() }; g.d[p.i] = p.d;
+    Object.keys(parts).forEach(function (k) { if (Date.now() - parts[k].at > 600000) delete parts[k]; });
+    for (var i = 0; i < g.n; i++) if (typeof g.d[i] !== 'string') return null;
+    delete parts[p.g]; try { return JSON.parse(g.d.join('')); } catch (e) { return null; }
+  }
   function rid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   var Link = {
     key: function () { return localStorage.getItem(KEY) || ''; },
@@ -28,6 +37,7 @@
         var m = await DobbyWire.unseal(w, ev.message, 13 * 36e5);
         if (!m || seen[m._sig]) return;
         remember(m._sig);
+        if (m.t === '_part') m = joinPart(m); if (!m) return;
         handlers.forEach(function (f) { try { f(m); } catch (x) {} });
       };
       es.onerror = function () { handlers.forEach(function (f) { try { f({ t: '_down' }); } catch (x) {} }); };
