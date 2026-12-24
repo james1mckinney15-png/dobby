@@ -2,6 +2,9 @@
 // The key comes from the install link (#/key/<key>) and stays on this phone (localStorage). No secrets in this file.
 (function () {
   'use strict';
+  // Replies come from ntfy.sh (subscribing works from a web page). Sending goes to the Dobby relay (Apps Script web app),
+  // because ntfy.sh refuses posts from other websites. RELAY is the relay's /exec address (not a secret).
+  var RELAY = '';
   var NTFY = 'https://ntfy.sh', KEY = 'dobby-key', SINCE = 'dobby-since', SEEN = 'dobby-seen';
   var w = null, es = null, handlers = [], seen = {};
   try { (JSON.parse(localStorage.getItem(SEEN) || '[]')).forEach(function (s) { seen[s] = 1; }); } catch (e) {}
@@ -34,8 +37,10 @@
     send: async function (obj) {
       if (!w) throw new Error('not linked');
       obj.id = obj.id || rid();
-      var r = await fetch(NTFY + '/' + w.inTopic, { method: 'POST', body: await DobbyWire.seal(w, obj) });
-      if (!r.ok) throw new Error('send failed ' + r.status);
+      if (!RELAY) throw new Error('no relay');
+      var r = await fetch(RELAY, { method: 'POST', body: JSON.stringify({ topic: w.inTopic, body: await DobbyWire.seal(w, obj) }) });
+      var j = await r.json().catch(function () { return {}; });
+      if (!j.ok) throw new Error('send failed ' + (j.error || r.status));
       return obj.id;
     }
   };
