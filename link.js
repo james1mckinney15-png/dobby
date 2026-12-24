@@ -4,7 +4,7 @@
   'use strict';
   // Replies come from ntfy.sh (subscribing works from a web page). Sending goes to the Dobby relay (Apps Script web app),
   // because ntfy.sh refuses posts from other websites. RELAY is the relay's /exec address (not a secret).
-  var RELAY = '';
+  var RELAY = 'https://script.google.com/macros/s/AKfycbzFafMYpkfeOdRrn2qVI7JB-MuIhx5HUsZ4pAWP3w1j4PA0BQB4un7rxCTuNAW78WCm/exec';
   var NTFY = 'https://ntfy.sh', KEY = 'dobby-key', SINCE = 'dobby-since', SEEN = 'dobby-seen';
   var w = null, es = null, handlers = [], seen = {};
   try { (JSON.parse(localStorage.getItem(SEEN) || '[]')).forEach(function (s) { seen[s] = 1; }); } catch (e) {}
@@ -38,7 +38,7 @@
       if (!w) throw new Error('not linked');
       obj.id = obj.id || rid();
       if (!RELAY) throw new Error('no relay');
-      var r = await fetch(RELAY, { method: 'POST', body: JSON.stringify({ topic: w.inTopic, body: await DobbyWire.seal(w, obj) }) });
+      var r = await fetch(RELAY, { method: 'POST', body: JSON.stringify({ key: w.relayKey, topic: w.inTopic, body: await DobbyWire.seal(w, obj) }) });
       var j = await r.json().catch(function () { return {}; });
       if (!j.ok) throw new Error('send failed ' + (j.error || r.status));
       return obj.id;

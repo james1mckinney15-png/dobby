@@ -1,6 +1,7 @@
 // Dobby wire: the signed, encrypted envelope used between the Dobby app, Misty's Health and the Lenovo listener (tools/dobby-listen.js).
 // One copy of this file lives in each app repo (dobby/wire.js, workouts/wire.js); keep them the same as this one.
-// Each person has a 32-byte secret key. From it come: the two ntfy topic names (in: app -> Lenovo, out: Lenovo -> app), an AES-GCM key and an HMAC key.
+// Each person has a 32-byte secret key. From it come: the two ntfy topic names (in: app -> Lenovo, out: Lenovo -> app), an AES-GCM key, an HMAC key
+// and the relay key (the Dobby relay refuses any post without a known relay key).
 // Envelope (the ntfy message body): {"v":1,"ts":<ms>,"iv":"..","ct":"..","sig":".."}; sig = HMAC-SHA256(mac key, ts + "." + iv + "." + ct).
 // unseal() returns null for anything unsigned, wrong-key, tampered or older than maxAge. No secrets in this file; topic names come from the key.
 (function (root) {
@@ -18,6 +19,7 @@
     return {
       inTopic: 'dby-' + hex(await derive(K, 'dobby-topic-in')).slice(0, 24),
       outTopic: 'dby-' + hex(await derive(K, 'dobby-topic-out')).slice(0, 24),
+      relayKey: hex(await derive(K, 'dobby-relay')),   // shown to the relay only; it can't open or sign messages with it
       aes: await C.subtle.importKey('raw', ek, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']),
       mac: await hmacKey(mk, ['sign', 'verify'])
     };
