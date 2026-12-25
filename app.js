@@ -207,13 +207,15 @@
     if (stray) open = [{ id: J.pin, n: 'This job', line: 'Not in the latest list. Your answer still goes to the Lenovo.', ask: 'review', shots: [] }].concat(open);
     var tab = J.tab || (open.length ? 'needs' : 'all');
     if (J.focus && !J.tab) tab = open.some(function (r) { return r.id === J.focus; }) ? 'needs' : 'all';
+    var shown = needs.filter(function (r) { return waitingOnYou(r) || J.sent[r.id]; });   // answered this visit: keep the card, it says "Sent to Dobby"
+    if (stray) shown = open.slice(0, 1).concat(shown);
     var t0 = new Date(); t0.setHours(0, 0, 0, 0);
     var today = (jobs.done || []).filter(function (r) { return !r.at || r.at >= t0.getTime(); }), fails = (jobs.stopped || []).filter(function (r) { return !r.ask; });
     if (J.focus && today.some(function (r) { return r.id === J.focus; })) J.doneOpen = true;
     var h = '<div class="jobs"><div class="tabs" role="tablist"><button role="tab" data-tab="needs" aria-selected="' + (tab === 'needs') + '">Needs you' + (open.length ? ' <b>' + open.length + '</b>' : '') + '</button><button role="tab" data-tab="all" aria-selected="' + (tab === 'all') + '">All</button></div>';
     if (jobs.hold) h += '<div class="note warn">' + esc(HOLD[jobs.hold] || 'Paused') + '</div>';
     if (jobs.stale) h += '<div class="note">Drive is busy. Showing the last list.</div>';
-    if (tab === 'needs') h += open.length ? open.map(needCard).join('') : '<div class="none">Nothing needs you.</div>';
+    if (tab === 'needs') h += shown.length ? shown.map(needCard).join('') : '<div class="none">Nothing needs you.</div>';
     else {
       var all = stray ? open.slice(0, 1).concat(needs) : needs;
       if (all.length) h += '<h2>Needs you</h2>' + all.map(needCard).join('');
