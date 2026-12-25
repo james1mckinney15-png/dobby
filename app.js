@@ -5,7 +5,11 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function toast(t) { var e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.k); toast.k = setTimeout(function () { e.hidden = true; }, 3000); }
   var CHAT = 'dobby-chat', chat = []; try { chat = JSON.parse(localStorage.getItem(CHAT) || '[]'); } catch (e) {}
-  var jobs = null, waiting = {}, page = 'talk', pend = [], shown = -1;
+  // Last job list stays on the phone (JOBS), so an open shows it at once; the listener answers "same" when nothing changed
+  // (one small ntfy message instead of a big split list; ntfy allows 250 messages a day, ticket job-20261224-1104).
+  var JOBS = 'dobby-app-jobs', jobs = null, jobsAsked = 0, waiting = {}, page = 'talk', pend = [], shown = -1;
+  try { jobs = JSON.parse(localStorage.getItem(JOBS) || 'null'); if (jobs && jobs.t !== 'jobs') jobs = null; } catch (e) {}
+  function askJobs(full) { jobsAsked = Date.now(); return send({ t: 'jobs', have: !full && jobs && jobs.h ? jobs.h : '' }); }
   function buzz() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} }
   function saveChat() { chat = chat.slice(-80); localStorage.setItem(CHAT, JSON.stringify(chat)); }
   function send(o) { return DobbyLink.send(o).catch(function () { toast('Not sent. Check the signal.'); throw new Error('x'); }); }
@@ -202,7 +206,11 @@
   }
   function jobsPage() {
     var m = $('#main');
-    if (!jobs) { m.innerHTML = '<div class="jobs"><div class="sk"></div><div class="sk s"></div><div class="sk"></div></div>'; return; }
+    if (!jobs) {
+      if (jobsAsked && Date.now() - jobsAsked > 20000) { m.innerHTML = '<div class="jobs"><div class="card">The Lenovo has not sent the job list yet. It may be asleep or out of messages for today.<div class="acts"><button class="sec" id="jr">Ask again</button></div></div></div>'; $('#jr').onclick = function () { buzz(); askJobs(true).catch(function () {}); route(true); }; return; }
+      m.innerHTML = '<div class="jobs"><div class="sk"></div><div class="sk s"></div><div class="sk"></div></div>';
+      clearTimeout(jobsPage.k); jobsPage.k = setTimeout(function () { if (!jobs && page === 'jobs') route(true); }, 21000); return;
+    }
     var needs = needsList(), open = needs.filter(waitingOnYou), stray = J.pin && !J.sent[J.pin] && !((jobs.stopped || []).concat(jobs.done || [], jobs.running || [], jobs.queue || [])).some(function (r) { return r.id === J.pin; });
     if (stray) open = [{ id: J.pin, n: 'This job', line: 'Not in the latest list. Your answer still goes to the Lenovo.', ask: 'review', shots: [] }].concat(open);
     var tab = J.tab || (open.length ? 'needs' : 'all');
@@ -243,7 +251,7 @@
     var d = b.dataset;
     if (d.tab) { buzz(); J.tab = d.tab; jobsPage(); return; }
     if (b.id === 'dt') { buzz(); J.doneOpen = !J.doneOpen; jobsPage(); return; }
-    if (b.id === 'rf') { b.disabled = true; buzz(); send({ t: 'jobs' }).then(function () { setTimeout(function () { b.disabled = false; }, 1500); }, function () { b.disabled = false; }); return; }
+    if (b.id === 'rf') { b.disabled = true; buzz(); askJobs(true).then(function () { setTimeout(function () { b.disabled = false; }, 1500); }, function () { b.disabled = false; }); return; }
     if (d.shot) { buzz(); viewShot(d.shot); return; }
     if (d.chgo) { buzz(); J.change[d.chgo] = ''; jobsPage(); var ta = document.querySelector('[data-chg="' + d.chgo + '"]'); if (ta) ta.focus(); return; }
     if (d.x) { delete J.change[d.x]; jobsPage(); return; }
@@ -316,7 +324,12 @@
     if (m.t === 'scroll') { var w = scrollWait[m.re]; delete scrollWait[m.re]; if (w) w({ text: m.text }); return; }
     if (m.t === 'tell') { if (m.id && m.text) { (tells[m.id] = tells[m.id] || []).push({ w: 'dob', x: m.text }); saveTells(); if (sch) sch.refresh(); else toast('Dobby says: ' + String(m.text).slice(0, 80)); } return; }
     if (m.t === 'reply' || m.t === 'err' || m.t === 'made') { chat.push({ w: 'dob', x: m.text, ticket: m.ticket || null }); saveChat(); if (m.t !== 'reply') toast(m.text); }
-    if (m.t === 'jobs') { jobs = m; mistyCard(); drawMenu(); }
+    if (m.t === 'jobs') {
+      if (m.same) { if (!jobs || jobs.h !== m.same) { askJobs(true).catch(function () {}); return; } jobs.at = m.at || Date.now(); if (m.misty) jobs.misty = m.misty; }
+      else jobs = m;
+      try { localStorage.setItem(JOBS, JSON.stringify(jobs)); } catch (e) {}
+      mistyCard(); drawMenu();
+    }
     if (m.t === 'wrongkey') { $('#main').innerHTML = '<div class="card">This phone\'s Dobby holds Misty\'s link, sir, not yours. Open your own Dobby install link once to fix it.</div>'; return; }
     route(true);
   });
@@ -325,7 +338,7 @@
   function route(soft) {
     var h = location.hash.replace(/^#\/?/, '');
     var k = h.match(/^key\/([A-Za-z0-9_-]{40,})$/);
-    if (k) { DobbyLink.setKey(k[1]); history.replaceState(null, '', location.pathname + '#/talk'); DobbyLink.start().then(function () { send({ t: 'jobs' }).catch(function () {}); }); toast('Linked to Dobby.'); h = 'talk'; }
+    if (k) { if (k[1] !== DobbyLink.key()) { jobs = null; try { localStorage.removeItem(JOBS); } catch (e) {} } DobbyLink.setKey(k[1]); history.replaceState(null, '', location.pathname + '#/talk'); DobbyLink.start().then(function () { askJobs(true).catch(function () {}); }); toast('Linked to Dobby.'); h = 'talk'; }
     if (!DobbyLink.key()) { $('#main').innerHTML = '<div class="card">Open the install link from the Lenovo once to link this phone.</div>'; return; }
     // ping links: #/jobs/<id> (tap) and #/answer/<id>/<ship|change|look> (buttons) open the Jobs screen at that card
     var an = h.match(/^answer\/([A-Za-z0-9_-]{10,80})\/(ship|change|look)$/), jf = h.match(/^jobs\/([A-Za-z0-9_-]{10,80})$/);
@@ -349,9 +362,10 @@
   }
   window.addEventListener('hashchange', function () { route(false); });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#home')) buzz(); }, true);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && DobbyLink.ready()) send({ t: 'jobs' }).catch(function () {}); });
-  setInterval(function () { if (!document.hidden && DobbyLink.ready()) send({ t: 'jobs' }).catch(function () {}); }, 120000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && DobbyLink.ready() && Date.now() - jobsAsked > 30000) askJobs().catch(function () {}); });
+  setInterval(function () { if (!document.hidden && DobbyLink.ready()) askJobs().catch(function () {}); }, 300000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
-  if (DobbyLink.key()) DobbyLink.start().then(function () { send({ t: 'jobs' }).catch(function () {}); });
+  if (jobs) mistyCard();
+  if (DobbyLink.key()) DobbyLink.start().then(function () { askJobs().catch(function () {}); });
   route(false);
 })();
