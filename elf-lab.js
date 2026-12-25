@@ -496,9 +496,10 @@
       if (bub.hidden) return;
       var w = scene.clientWidth, h = scene.clientHeight, a = lab.anchor(), top0 = parseFloat(cv.style.top) || 0;
       var ax = offX + a[0] * scale, ay = top0 + a[1] * scale, kb = root.classList.contains('kb');
-      var TOP = kb ? 6 : 52, bw = Math.min(w - 16, 380), gap = 12;
+      var side = scene.querySelector('.scol') ? Math.min(Math.max(46, w * 0.15), 120) + 10 : 8;   // keep clear of the scroll columns (scrolls.js)
+      var TOP = kb ? 6 : 52, bw = Math.min(w - 2 * side, 380), gap = 12;
       bub.style.width = bw + 'px';
-      var left = Math.max(8, Math.min(w - bw - 8, ax - bw / 2)), avail = ay - gap - TOP, y, cls = '';
+      var left = Math.max(side, Math.min(w - bw - side, ax - bw / 2)), avail = ay - gap - TOP, y, cls = '';
       if (avail >= 64) { bub.style.maxHeight = avail + 'px'; y = ay - gap - bub.offsetHeight; }
       else if (h - (ay + 26 * scale) - 8 >= 64) { y = ay + 26 * scale; bub.style.maxHeight = (h - y - 8) + 'px'; cls = 'below'; }
       else { y = TOP; bub.style.maxHeight = (h - TOP - 8) + 'px'; cls = 'notail'; }

@@ -81,11 +81,46 @@
   }
   var ec = null, openAt = 0, greet = '';
   function thinking() { var n = Date.now(), k = Object.keys(waiting).filter(function (id) { return n - waiting[id] < 300000; }); return k.length > 0 || pend.length > 0; }
-  function elfMode() {
-    if (jobs && ((jobs.queue || []).some(function (r) { return r.held; }) || (jobs.misty || []).some(function (t) { return t.out && t.s === 'held'; }))) return 'drew';
-    if (jobs && jobs.hold) return 'limit';
-    if (thinking() || (jobs && jobs.running && jobs.running.length)) return 'work';
+  // Dobby's room in the castle (castle.js ROOMS) from what he is doing
+  var ROOMS = /^(idle|build|test|read|file|free|wait|house|sleep)$/;
+  function roomFor() {
+    var run = jobs && jobs.running && jobs.running[0];
+    if (jobs && jobs.hold) return 'sleep';
+    if (run && ROOMS.test(run.doing || '')) return run.doing;
+    if (run) return 'build';
+    if (thinking()) return 'read';
+    if (jobs && ((jobs.queue || []).some(function (r) { return r.held; }) || (jobs.misty || []).some(function (t) { return t.out && t.s === 'held'; }))) return 'wait';
+    var h = new Date().getHours();
+    if (h >= 23 || h < 5) return 'sleep';
     return 'idle';
+  }
+  var elfMode = roomFor;
+
+  // ---------- Scrolls: every job-box ticket; blue seals Drew (left), red Misty (right) ----------
+  var sc = null, sch = null, scrollWait = {}, TELL = 'dobby-tell', tells = {};
+  try { tells = JSON.parse(localStorage.getItem(TELL) || '{}'); } catch (e) {}
+  function saveTells() { var k = Object.keys(tells); if (k.length > 6) k.slice(0, k.length - 6).forEach(function (x) { delete tells[x]; }); localStorage.setItem(TELL, JSON.stringify(tells)); }
+  function scrollView() {
+    var v = { active: null, drew: [], misty: [] }; if (!jobs) return v;
+    var r = (jobs.running || [])[0];
+    if (r && r.id) v.active = { id: r.id, who: r.who === 'misty' ? 'misty' : 'drew', title: r.n, prompt: r.prompt || '' };
+    (jobs.queue || []).forEach(function (q) { if (q.id) v[q.who === 'misty' ? 'misty' : 'drew'].push({ id: q.id, title: q.n }); });
+    return v;
+  }
+  function openScroll(id) {
+    return new Promise(function (ok, no) {
+      send({ t: 'scroll', ticket: id }).then(function (mid) { scrollWait[mid] = ok; setTimeout(function () { if (scrollWait[mid]) { delete scrollWait[mid]; no(new Error('slow')); } }, 45000); }, no);
+    });
+  }
+  function tellHtml(id) {
+    var l = tells[id] || [];
+    return l.length ? l.map(function (m) { return '<div class="m ' + (m.w === 'me' ? 'me' : 'dob') + '">' + esc(m.x) + '</div>'; }).join('') : '<div class="empty">Dobby reads messages here between his steps, sir.</div>';
+  }
+  function talkToJob(a) {
+    if (!a || !ec) return;
+    if (sch && sch.open()) return;
+    sch = Scrolls.chat({ ec: ec, title: a.title, html: function () { return tellHtml(a.id); }, onClose: function () { sch = null; },
+      onSend: function (t) { buzz(); (tells[a.id] = tells[a.id] || []).push({ w: 'me', x: t }); saveTells(); send({ t: 'tell', ticket: a.id, text: t }).catch(function () {}); } });
   }
   function ticketCard(c, i) {
     return '<div class="elc-card"><b>' + esc(c.ticket.title) + '</b><div class="small">' + esc(c.ticket.kind || 'other') + ' · ' + esc(c.ticket.size || 'medium') + '</div><div class="small">' + esc(c.ticket.body) + '</div>' +
@@ -93,11 +128,14 @@
   }
   function talk() {
     openAt = chat.length; greet = pickGreeting();
-    if (ec) ec.destroy();
-    ec =ElfChat.mount($('#main'), { placeholder: 'Talk to Dobby', enterSends: true, mode: elfMode(), onSend: sendChat, history: historyHtml });
+    dropTalk();
+    ec = ElfChat.mount($('#main'), { scene: window.CastleLab, placeholder: 'Talk to Dobby', enterSends: true, mode: roomFor(), onSend: sendChat, history: historyHtml });
     ec.root.addEventListener('click', onCards);
+    sc = Scrolls.mount(ec.scene, { me: 'drew', onOpen: openScroll, onActive: talkToJob, onNew: function () { location.hash = '#/new'; },
+      onReorder: function (ids) { buzz(); send({ t: 'order', ids: ids }).then(function () { toast('Dobby will work them in that order, sir.'); }, function () {}); } });
     drawLog(true);
   }
+  function dropTalk() { if (sch) { sch.close(); sch = null; } if (sc) { sc.destroy(); sc = null; } if (ec) { ec.destroy(); ec = null; } }
   function sendChat(t) {
     buzz();
     // the line shows at once; it is saved when the relay takes it, or goes back in the box if it can't be sent
@@ -118,7 +156,9 @@
   }
   function drawLog(first) {
     if (!ec || !ec.alive()) return;
-    ec.setMode(elfMode());
+    ec.setMode(roomFor());
+    if (sc) sc.update(scrollView());
+    if (sch) sch.refresh();
     var lastMe = null, lastDob = -1;
     for (var i = openAt; i < chat.length; i++) { if (chat[i].w === 'me') lastMe = chat[i].x; else lastDob = i; }
     if (pend.length) lastMe = pend[pend.length - 1].x;
@@ -160,12 +200,40 @@
     };
   }
 
+  // ---------- Menu: stacked sections, one folds open at a time. Links come from the Lenovo (jobs.links), not from this public repo. ----------
+  var menuOpen = 'dobby';
+  function drawMenu() {
+    var mn = $('#menu'), secs = [{ k: 'dobby', name: 'Dobby', items: [{ name: 'Jobs list', href: '#/jobs' }, { name: 'New scroll', href: '#/new' }, { name: 'Castle', href: '#/talk' }] }];
+    ((jobs && jobs.links) || []).forEach(function (l, i) { secs.push({ k: 'l' + i, name: l.name, items: (l.items || (l.url ? [{ name: 'Open ' + l.name, href: l.url, ext: 1 }] : [])), note: l.note }); });
+    if (secs.length === 1) secs.push({ k: 'wait', name: 'More', items: [], note: 'Dobby fetches master\'s links from the Lenovo when the link is up.' });
+    mn.innerHTML = secs.map(function (s) {
+      var on = s.k === menuOpen;
+      return '<div class="ms' + (on ? ' on' : '') + '"><button type="button" class="mh" data-k="' + esc(s.k) + '" aria-expanded="' + on + '">' + esc(s.name) + '<i aria-hidden="true"></i></button><div class="mbody"><div>' +
+        s.items.map(function (it) { return '<a href="' + esc(it.href) + '"' + (it.ext ? ' target="_blank" rel="noopener"' : '') + '>' + esc(it.name) + '</a>'; }).join('') +
+        (s.note ? '<p class="small">' + esc(s.note) + '</p>' : '') + '</div></div></div>';
+    }).join('');
+  }
+  function menu(show) {
+    var mn = $('#menu'), b = $('#mb'); if (show == null) show = mn.hidden;
+    if (show) drawMenu();
+    mn.hidden = !show; b.setAttribute('aria-expanded', String(show)); document.body.classList.toggle('menuon', show);
+  }
+  $('#mb').onclick = function () { buzz(); menu(); };
+  $('#menu').onclick = function (e) {
+    var h = e.target.closest('.mh');
+    if (h) { var k = h.getAttribute('data-k'); menuOpen = menuOpen === k ? '' : k; $('#menu').querySelectorAll('.ms').forEach(function (s) { var on = s.querySelector('.mh').getAttribute('data-k') === menuOpen; s.classList.toggle('on', on); s.querySelector('.mh').setAttribute('aria-expanded', String(on)); }); buzz(); return; }
+    if (e.target.closest('a')) { buzz(); menu(false); }
+  };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#menu').hidden) menu(false); });
+
   // ---------- messages from Dobby ----------
   DobbyLink.on(function (m) {
     if (m.t === '_up' || m.t === '_down') { $('#dot').className = m.t === '_up' ? 'on' : ''; return; }
     if (m.re) delete waiting[m.re];
+    if (m.t === 'scroll') { var w = scrollWait[m.re]; delete scrollWait[m.re]; if (w) w({ text: m.text }); return; }
+    if (m.t === 'tell') { if (m.id && m.text) { (tells[m.id] = tells[m.id] || []).push({ w: 'dob', x: m.text }); saveTells(); if (sch) sch.refresh(); else toast('Dobby says: ' + String(m.text).slice(0, 80)); } return; }
     if (m.t === 'reply' || m.t === 'err' || m.t === 'made') { chat.push({ w: 'dob', x: m.text, ticket: m.ticket || null }); saveChat(); if (m.t !== 'reply') toast(m.text); }
-    if (m.t === 'jobs') { jobs = m; mistyCard(); }
+    if (m.t === 'jobs') { jobs = m; mistyCard(); drawMenu(); }
     if (m.t === 'wrongkey') { $('#main').innerHTML = '<div class="card">This phone\'s Dobby holds Misty\'s link, sir, not yours. Open your own Dobby install link once to fix it.</div>'; return; }
     route(true);
   });
@@ -177,18 +245,18 @@
     if (k) { DobbyLink.setKey(k[1]); history.replaceState(null, '', location.pathname + '#/talk'); DobbyLink.start().then(function () { send({ t: 'jobs' }).catch(function () {}); }); toast('Linked to Dobby.'); h = 'talk'; }
     if (!DobbyLink.key()) { $('#main').innerHTML = '<div class="card">Open the install link from the Lenovo once to link this phone.</div>'; return; }
     var p = /^(talk|jobs|new)$/.test(h) ? h : 'talk';
-    document.querySelectorAll('nav a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-p') === p); });
+    $('#home').hidden = p === 'talk'; if (!soft && !$('#menu').hidden) menu(false);
     if (soft && p === page && p === 'new') return;   // don't wipe a half-typed ticket
     if (soft && p === 'talk' && page === 'talk') { drawLog(); return; }
     var moved = p !== page || !soft; page = p;
     document.body.classList.toggle('talkmode', p === 'talk');
-    if (ec && p !== 'talk') { ec.destroy(); ec = null; }
+    if (p !== 'talk') dropTalk();
     ({ talk: talk, jobs: jobsPage, new: newPage })[p]();
     // slide the new page in (CSS keyframe on transform/opacity; not View Transitions, which swallow taps)
     if (moved) { var mn = $('#main'); mn.classList.remove('enter'); void mn.offsetWidth; mn.classList.add('enter'); clearTimeout(route.k); route.k = setTimeout(function () { mn.classList.remove('enter'); }, 260); }
   }
   window.addEventListener('hashchange', function () { route(false); });
-  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('nav a')) buzz(); }, true);
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#home')) buzz(); }, true);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && DobbyLink.ready()) send({ t: 'jobs' }).catch(function () {}); });
   setInterval(function () { if (!document.hidden && DobbyLink.ready()) send({ t: 'jobs' }).catch(function () {}); }, 120000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});

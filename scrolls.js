@@ -10,13 +10,13 @@
   var FANCY = "'Palatino Linotype','Book Antiqua',Palatino,'URW Palladio L',Georgia,serif";
   var CSS = '.scol{position:absolute;top:8px;bottom:8px;z-index:3;width:clamp(46px,15%,120px);display:flex;flex-direction:column;align-items:center;gap:7px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding:2px 0 8px}.scol::-webkit-scrollbar{display:none}' +
     '.scol.l{left:6px}.scol.r{right:6px}' +
-    '.sroll{position:relative;flex:none;width:78%;max-width:70px;height:20px;border:0;padding:0;border-radius:9px;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;' +
-    'background:linear-gradient(180deg,#f3e4bd 0%,#e2c98e 45%,#b8955a 100%);box-shadow:0 2px 0 #0006,inset 0 0 0 1px #8a6a3a}' +
-    '.sroll::before,.sroll::after{content:"";position:absolute;top:-2px;bottom:-2px;width:6px;border-radius:3px;background:linear-gradient(180deg,#d8be86,#8a6a3a)}.sroll::before{left:-3px}.sroll::after{right:-3px}' +
+    '.sroll{position:relative;flex:none;width:78%;max-width:70px;height:40px;margin:-4px 0;border:0;padding:0;background:none;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}' +   // 40 px tap box, 20 px roll drawn inside
+    '.sroll::before{content:"";position:absolute;left:0;right:0;top:10px;bottom:10px;border-radius:9px;background:linear-gradient(180deg,#f3e4bd 0%,#e2c98e 45%,#b8955a 100%);box-shadow:0 2px 0 #0006,inset 0 0 0 1px #8a6a3a}' +
+    '.sroll::after{content:"";position:absolute;left:-3px;right:-3px;top:8px;bottom:8px;border-left:6px solid #b8955a;border-right:6px solid #b8955a;border-radius:3px}.sroll i{z-index:1}' +
     '.sroll i{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;box-shadow:inset -2px -2px 0 #0004,0 1px 1px #0006}' +
     '.scol.l .sroll i,.sopen.drew .seal{background:radial-gradient(circle at 40% 35%,#7fb2ff,#2456b8 60%,#163a80)}.scol.r .sroll i,.sopen.misty .seal{background:radial-gradient(circle at 40% 35%,#ff8a8a,#b82424 60%,#801616)}' +
-    '.sroll.drag{z-index:5;transform:scale(1.12);box-shadow:0 6px 14px #000a;transition:none}.sroll.ph{opacity:.35}.sroll:focus-visible{outline:2px solid #fff;outline-offset:2px}' +
-    '.snew{flex:none;width:32px;height:32px;border-radius:50%;border:2px dashed #e2c98e99;background:#0005;color:#f3e4bd;font:700 20px/1 system-ui,sans-serif;cursor:pointer;padding:0}' +
+    '.sroll.drag{z-index:5;transform:scale(1.12);transition:none}.sroll.drag::before{box-shadow:0 6px 14px #000a}.sroll.ph{opacity:.35}.sroll:focus-visible{outline:2px solid #fff;outline-offset:2px}' +
+    '.snew{flex:none;width:44px;height:44px;border-radius:50%;border:2px dashed #e2c98e99;background:#0005;color:#f3e4bd;font:700 20px/1 system-ui,sans-serif;cursor:pointer;padding:0}' +
     '.sopen{position:relative;flex:none;width:100%;border:0;padding:12px 6px 10px;cursor:pointer;color:#2a1a0c;text-align:left;font:12px/1.3 ' + FANCY + ';border-radius:4px;' +
     'background:linear-gradient(90deg,#d9bf86,#f6ead0 12%,#f6ead0 88%,#d9bf86);box-shadow:0 0 10px 3px #b89aff88,0 0 22px 8px #7a5ac055;animation:s-aura 2.6s ease-in-out infinite}' +
     '.sopen::before,.sopen::after{content:"";position:absolute;left:-3px;right:-3px;height:7px;border-radius:4px;background:linear-gradient(180deg,#e2c98e,#8a6a3a)}.sopen::before{top:-3px}.sopen::after{bottom:-3px}' +
