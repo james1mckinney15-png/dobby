@@ -1,7 +1,7 @@
 // Keeps the app shell on the phone. Bump VERSION on every release. ntfy and relay traffic always goes to the network.
-const VERSION = 'dobby-11';
+const VERSION = 'dobby-12';
 const OWN = /^dobby-/;   // this app's caches; other apps on this github.io origin (Misty's Health, VibeCad) keep theirs
-const FILES = ['./', 'index.html', 'app.css', 'app.js', 'link.js', 'wire.js', 'ver.js', 'elf-lab.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const FILES = ['./', 'index.html', 'app.css', 'app.js', 'link.js', 'wire.js', 'ver.js', 'elf-lab.js', 'castle.js', 'scrolls.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const WAIT = 2000;       // a page open waits this long for the network, then starts from the saved copy
 let fastUntil = 0;       // while set, app files for this open also come from the saved copy, so files never mix versions
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });
