@@ -330,6 +330,7 @@
       try { localStorage.setItem(JOBS, JSON.stringify(jobs)); } catch (e) {}
       mistyCard(); drawMenu();
     }
+    if (m.t === 'wrongkey' && !DobbyLink.mine(m.re)) return;   // an old one replayed from the last 12 h (fresh install): not about this phone
     if (m.t === 'wrongkey') { $('#main').innerHTML = '<div class="card">This phone\'s Dobby holds Misty\'s link, sir, not yours. Open your own Dobby install link once to fix it.</div>'; return; }
     route(true);
   });
