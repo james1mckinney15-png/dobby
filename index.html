@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#1d2330">
-<meta name="app-version" content="dobby-13">
+<meta name="theme-color" content="#12141c">
+<meta name="app-version" content="dobby-14">
 <meta name="app-clean" content="dobby-chat">
 <meta name="color-scheme" content="dark">
 <title>Dobby</title>
@@ -13,9 +13,10 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header><button id="mb" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button><b>Dobby</b><span id="dot" title="Link"></span><small class="ver" data-app-version title="Dobby version"></small>
+<header><button id="mb" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button><b id="ttl">Dobby</b><span id="dot" title="Link"></span><small class="ver" data-app-version title="Dobby version"></small>
 <a id="home" href="#/talk" data-p="talk" hidden>Castle</a></header>
-<div id="menu" hidden></div>
+<div id="scrim" aria-hidden="true"></div>
+<div id="menu" hidden inert aria-hidden="true"></div>
 <section id="misty" hidden></section>
 <main id="main"></main>
 <div id="toast" hidden></div>

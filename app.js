@@ -20,7 +20,7 @@
         : t.s === 'ready' ? '<button class="go" data-a="live" data-t="' + t.id + '">Put live</button><button data-a="clear" data-t="' + t.id + '">Seen</button>'
         : t.s === 'live' ? '<button class="no" data-a="undo" data-t="' + t.id + '">Undo</button><button data-a="clear" data-t="' + t.id + '">Seen</button>'
         : (t.ord ? '<button class="go" data-a="place" data-t="' + t.id + '">Take turns</button>' : '') + '<button data-a="clear" data-t="' + t.id + '">Seen</button>' + (t.up ? '' : '<button data-a="up" data-t="' + t.id + '">Move up</button>');
-      return '<div class="mt"><span>' + esc(t.title) + (t.say ? ' <span class="small">' + esc(t.say) + '</span>' : '') + (t.out ? ' <span class="tag h">outside her apps</span>' : '') + (t.ord ? ' <span class="tag h">new kind: waits for your order</span>' : t.edits ? ' <span class="tag">edit, placed by Dobby</span>' : '') + ' <span class="tag">' + esc(t.s) + '</span></span>' + b + '</div>';
+      return '<div class="mt"><span>' + esc(t.title) + (t.say ? ' <span class="small">' + esc(t.say) + '</span>' : '') + (t.out ? ' <span class="tag h">Outside</span>' : '') + (t.ord ? ' <span class="tag h">Needs order</span>' : t.edits ? ' <span class="tag">Edit</span>' : '') + ' <span class="tag">' + esc(t.s) + '</span></span>' + b + '</div>';
     }).join('');
   }
   $('#misty').onclick = function (e) {
@@ -171,18 +171,95 @@
     ec.refreshHistory();
   }
 
-  // ---------- Jobs ----------
+  // ---------- Jobs screen (ticket job-20261224-2209): Needs you / All tabs, cards that answer a stopped ticket, plain words only ----------
+  // #/jobs/<id> (every ntfy ping) and #/answer/<id>/<ship|change|look> (ping buttons) open it scrolled to that ticket's card.
+  var J = { tab: '', focus: '', pre: '', pin: '', doneOpen: false, sent: {}, change: {}, flash: '' };
+  var HOLD = { 'paused-5h': 'Paused: 5-hour limit', 'paused-weekly': 'Paused: weekly cap', 'spend-limit': 'Paused: spend limit', limit: 'Paused: usage limit' };
+  function plain(s) {   // last-line cleanup in case an old listener sends raw notes
+    var t = String(s || '').replace(/^JOBBOX:\s*[\w-]+\s*\|\s*/i, '').replace(/\[[^\]]*\]/g, ' ').replace(/\b(dobby|wk-mh|sw)-\d+\b/gi, ' ').replace(/\b(?=[a-f]*\d)[0-9a-f]{7,40}\b/g, ' ')
+      .replace(/,?\s*\bsir\b/gi, '').replace(/\bmaster's\b/gi, 'your').replace(/\bmaster\b/gi, 'you').replace(/!+/g, '.').replace(/\s+([.,])/g, '$1').replace(/\s+/g, ' ').trim();
+    return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
+  }
+  function clock(ms) { var d = new Date(ms); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+  function needsList() { return ((jobs && jobs.stopped) || []).filter(function (r) { return r.ask; }); }
+  function waitingOnYou(r) { var s = J.sent[r.id] || r.said; return r.ask && s !== 'sent' && s !== 'later'; }
+  function shot(id) { return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz='; }
+  function needCard(r) {
+    var s = J.sent[r.id] || r.said, ch = J.change[r.id], rv = r.ask === 'review', id = esc(r.id);
+    var h = '<article class="jc need' + (J.flash === r.id ? ' flash' : '') + '" id="c-' + id + '" data-id="' + id + '"><h3>' + esc(r.n) + '</h3>' +
+      '<p class="ln">' + esc(plain(r.line || r.why) || 'Needs your answer.') + '</p>';
+    if (r.shots && r.shots.length) h += '<div class="shots">' + r.shots.map(function (x, i) { return '<button type="button" class="th" data-shot="' + esc(x) + '" aria-label="Screenshot ' + (i + 1) + '"><img alt="" loading="lazy" referrerpolicy="no-referrer" src="' + shot(x) + 'w480"><span>Screenshot</span></button>'; }).join('') + '</div>';
+    if (s === 'sent') return h + '<p class="sent">Sent to Dobby</p></article>';
+    if (ch != null) return h + '<textarea class="f chg" data-chg="' + id + '" placeholder="What to change">' + esc(ch) + '</textarea><div class="acts"><button class="pri" data-go="change" data-t="' + id + '">Send</button><button class="sec" data-x="' + id + '">Cancel</button></div></article>';
+    return h + (s === 'later' ? '<p class="park">Not now</p>' : '') + '<div class="acts">' +
+      (rv ? '<button class="pri' + (J.pre === 'ship' && J.focus === r.id ? ' hint' : '') + '" data-go="ship" data-t="' + id + '">Ship it</button><button class="sec" data-chgo="' + id + '">Change it</button>'
+        : '<button class="pri" data-go="yes" data-t="' + id + '">Yes</button>' + (s === 'later' ? '<button class="sec" data-chgo="' + id + '">Change it</button>' : '<button class="sec" data-go="later" data-t="' + id + '">Not now</button>')) + '</div></article>';
+  }
+  function runCard(r) {
+    var at = Date.parse(r.since || ''), who = r.who === 'misty' ? '<span class="tag m">Misty</span>' : '';
+    return '<article class="jc run" id="c-' + esc(r.id) + '"><h3>' + esc(r.n) + who + '</h3><p class="ln">' + esc(r.line || 'Working on it') + (at ? ' · since ' + clock(at) : '') + '</p><div class="prog" role="progressbar" aria-label="Working"><i></i></div>' +
+      '<div class="acts"><button class="sec" data-tell="' + esc(r.id) + '">Message</button></div></article>';
+  }
   function jobsPage() {
     var m = $('#main');
-    if (!jobs) { m.innerHTML = '<h2>Running</h2><div class="sk"></div><h2>Queue</h2><div class="sk"></div><div class="sk s"></div><div class="sk"></div>'; return; }
-    function rows(a, f) { return a.length ? a.map(f).join('') : '<div class="empty">None.</div>'; }
-    m.innerHTML = (jobs.stale ? '<div class="card small">' + esc(jobs.stale) + '</div>' : '') + (jobs.hold ? '<div class="card">Paused: ' + esc(jobs.hold) + '</div>' : '') +
-      '<h2>Running</h2>' + rows(jobs.running, function (r) { return '<div class="row"><span>' + esc(r.n) + '</span><span class="tag">' + esc(r.since || '') + '</span></div>'; }) +
-      '<h2>Queue</h2>' + rows(jobs.queue, function (r, i) { return '<div class="row"><span>' + (i + 1) + '. ' + esc(r.n) + '</span>' + (r.who === 'misty' ? '<span class="tag m">Misty</span>' : '') + (r.held ? '<span class="tag h">waits for you</span>' : '') + (r.ord ? '<span class="tag h">waits for your order</span>' : '') + '</div>'; }) +
-      '<h2>Stopped</h2>' + rows(jobs.stopped, function (r) { return '<div class="row"><span>' + esc(r.n) + '<div class="small">' + esc(r.why) + '</div></span></div>'; }) +
-      '<h2>Done</h2>' + rows(jobs.done, function (r) { return '<div class="row"><span>' + esc(r.n) + '<div class="small">' + esc(r.why) + '</div></span></div>'; }) +
-      '<p class="small">Updated ' + new Date(jobs.at).toLocaleTimeString() + ' <button id="rf">Refresh</button></p>';
-    $('#rf').onclick = function () { var b = this; b.disabled = true; buzz(); send({ t: 'jobs' }).then(function () { setTimeout(function () { b.disabled = false; }, 1500); }, function () { b.disabled = false; }); };
+    if (!jobs) { m.innerHTML = '<div class="jobs"><div class="sk"></div><div class="sk s"></div><div class="sk"></div></div>'; return; }
+    var needs = needsList(), open = needs.filter(waitingOnYou), stray = J.pin && !J.sent[J.pin] && !((jobs.stopped || []).concat(jobs.done || [], jobs.running || [], jobs.queue || [])).some(function (r) { return r.id === J.pin; });
+    if (stray) open = [{ id: J.pin, n: 'This job', line: 'Not in the latest list. Your answer still goes to the Lenovo.', ask: 'review', shots: [] }].concat(open);
+    var tab = J.tab || (open.length ? 'needs' : 'all');
+    if (J.focus && !J.tab) tab = open.some(function (r) { return r.id === J.focus; }) ? 'needs' : 'all';
+    var t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    var today = (jobs.done || []).filter(function (r) { return !r.at || r.at >= t0.getTime(); }), fails = (jobs.stopped || []).filter(function (r) { return !r.ask; });
+    if (J.focus && today.some(function (r) { return r.id === J.focus; })) J.doneOpen = true;
+    var h = '<div class="jobs"><div class="tabs" role="tablist"><button role="tab" data-tab="needs" aria-selected="' + (tab === 'needs') + '">Needs you' + (open.length ? ' <b>' + open.length + '</b>' : '') + '</button><button role="tab" data-tab="all" aria-selected="' + (tab === 'all') + '">All</button></div>';
+    if (jobs.hold) h += '<div class="note warn">' + esc(HOLD[jobs.hold] || 'Paused') + '</div>';
+    if (jobs.stale) h += '<div class="note">Drive is busy. Showing the last list.</div>';
+    if (tab === 'needs') h += open.length ? open.map(needCard).join('') : '<div class="none">Nothing needs you.</div>';
+    else {
+      var all = stray ? open.slice(0, 1).concat(needs) : needs;
+      if (all.length) h += '<h2>Needs you</h2>' + all.map(needCard).join('');
+      h += '<h2>Running</h2>' + ((jobs.running || []).length ? jobs.running.map(runCard).join('') : '<div class="none">Nothing running.</div>');
+      h += '<h2>Up next</h2>' + ((jobs.queue || []).length ? '<div class="list">' + jobs.queue.map(function (r) { return '<div class="li" id="c-' + esc(r.id) + '"><span>' + esc(r.n) + '</span>' + (r.who === 'misty' ? '<span class="tag m">Misty</span>' : '') + (r.held ? '<span class="tag h">Held</span>' : '') + (r.ord ? '<span class="tag h">Needs order</span>' : '') + '</div>'; }).join('') + '</div>' : '<div class="none">Nothing waiting.</div>');
+      if (fails.length) h += '<h2>Stopped</h2><div class="list">' + fails.map(function (r) { return '<div class="li col" id="c-' + esc(r.id) + '"><span>' + esc(r.n) + '</span><small>' + esc(plain(r.line || r.why)) + '</small></div>'; }).join('') + '</div>';
+      h += '<button type="button" class="fold" id="dt" aria-expanded="' + J.doneOpen + '"><span>Done today</span><b>' + today.length + '</b><i aria-hidden="true"></i></button>';
+      if (J.doneOpen) h += today.length ? '<div class="list">' + today.map(function (r) { return '<div class="li col' + (J.flash === r.id ? ' flash' : '') + '" id="c-' + esc(r.id) + '"><span>' + esc(r.n) + '</span>' + (r.line ? '<small>' + esc(plain(r.line)) + '</small>' : '') + '</div>'; }).join('') + '</div>' : '<div class="none">None yet.</div>';
+    }
+    h += '<p class="upd">Updated ' + clock(jobs.at) + ' <button id="rf" class="sec">Refresh</button></p></div>';
+    m.innerHTML = h;
+    if (J.focus) {
+      var f = document.getElementById('c-' + J.focus);
+      if (f) { J.flash = J.focus; f.classList.add('flash'); setTimeout(function () { f.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }, 30); }
+      J.focus = ''; setTimeout(function () { J.flash = ''; J.pre = ''; }, 2200);
+    }
+  }
+  function answer(id, say, text, b) {
+    if (b) b.disabled = true; buzz();
+    send({ t: 'answer', ticket: id, say: say, text: text || '' }).then(function () { J.sent[id] = say === 'later' ? 'later' : 'sent'; delete J.change[id]; jobsPage(); }, function () { if (b) b.disabled = false; });
+  }
+  $('#main').addEventListener('click', function (e) {
+    if (page !== 'jobs') return;
+    var b = e.target.closest('button'); if (!b) return;
+    var d = b.dataset;
+    if (d.tab) { buzz(); J.tab = d.tab; jobsPage(); return; }
+    if (b.id === 'dt') { buzz(); J.doneOpen = !J.doneOpen; jobsPage(); return; }
+    if (b.id === 'rf') { b.disabled = true; buzz(); send({ t: 'jobs' }).then(function () { setTimeout(function () { b.disabled = false; }, 1500); }, function () { b.disabled = false; }); return; }
+    if (d.shot) { buzz(); viewShot(d.shot); return; }
+    if (d.chgo) { buzz(); J.change[d.chgo] = ''; jobsPage(); var ta = document.querySelector('[data-chg="' + d.chgo + '"]'); if (ta) ta.focus(); return; }
+    if (d.x) { delete J.change[d.x]; jobsPage(); return; }
+    if (d.tell) { var r = (jobs.running || []).filter(function (x) { return x.id === d.tell; })[0]; location.hash = '#/talk'; setTimeout(function () { if (r) talkToJob({ id: r.id, title: r.n }); }, 400); return; }
+    if (d.go) {
+      if (d.go === 'change') { var tx = (J.change[d.t] || '').trim(); if (!tx) return toast('Say what to change.'); return answer(d.t, 'change', tx, b); }
+      answer(d.t, d.go, '', b);
+    }
+  });
+  $('#main').addEventListener('input', function (e) { if (e.target.dataset && e.target.dataset.chg) J.change[e.target.dataset.chg] = e.target.value; });
+  $('#main').addEventListener('error', function (e) {   // a thumbnail Drive won't serve: plain Screenshot button stays
+    if (e.target.tagName === 'IMG' && e.target.closest('.th')) e.target.closest('.th').classList.add('noimg');
+  }, true);
+  function viewShot(id) {
+    var v = document.createElement('div'); v.className = 'lbox'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-label', 'Screenshot');
+    v.innerHTML = '<img alt="Screenshot" referrerpolicy="no-referrer" src="' + shot(id) + 'w2000"><div class="acts"><a class="sec btn" target="_blank" rel="noopener" href="https://drive.google.com/file/d/' + esc(id) + '/view">Open in Drive</a><button class="pri" type="button">Close</button></div>';
+    v.onclick = function (e) { if (e.target === v || e.target.closest('button')) v.remove(); };
+    document.body.appendChild(v);
   }
 
   // ---------- New ticket ----------
@@ -200,48 +277,35 @@
     };
   }
 
-  // ---------- Answer a stopped scroll (from a NEEDS YOU ping's Ship it / Change it, #/answer/<id>/<ship|change|look>) ----------
-  var ans = { id: '', say: '' };
-  function answerPage() {
-    var r = ((jobs && jobs.stopped) || []).filter(function (x) { return x.id === ans.id; })[0];
-    $('#main').innerHTML = '<h2>Answer Dobby</h2><div class="card">' + (r ? esc(r.n) + '<div class="small">' + esc(r.why) + '</div>' : (jobs ? 'Dobby cannot see that scroll in the stopped list, sir. Send anyway and the Lenovo will check.' : 'Dobby is fetching the scroll, sir.')) + '</div>' +
-      '<div class="two"><div><button class="go pick" id="as" aria-pressed="' + (ans.say === 'ship') + '">Ship it</button></div><div><button class="go pick" id="ac" aria-pressed="' + (ans.say === 'change') + '">Change it</button></div></div>' +
-      '<label>' + (ans.say === 'change' ? 'What to change' : 'Anything to add (optional)') + '<textarea class="f" id="at"></textarea></label><button class="go" id="asend"' + (ans.say ? '' : ' disabled') + '>Send</button>';
-    $('#as').onclick = function () { buzz(); ans.say = 'ship'; keep(); };
-    $('#ac').onclick = function () { buzz(); ans.say = 'change'; keep(); };
-    function keep() { var t = $('#at').value; history.replaceState(null, '', location.pathname + '#/answer/' + ans.id + '/' + ans.say); answerPage(); $('#at').value = t; }
-    $('#asend').onclick = function () {
-      var o = { t: 'answer', ticket: ans.id, say: ans.say, text: $('#at').value.trim() };
-      if (o.say === 'change' && !o.text) return toast('What should Dobby change, sir?');
-      var b = this; b.disabled = true; buzz(); send(o).then(function () { toast('Sent to Dobby.'); }, function () { b.disabled = false; });
-    };
-  }
-
   // ---------- Menu: stacked sections, one folds open at a time. Links come from the Lenovo (jobs.links), not from this public repo. ----------
   var menuOpen = 'dobby';
   function drawMenu() {
-    var mn = $('#menu'), secs = [{ k: 'dobby', name: 'Dobby', items: [{ name: 'Jobs list', href: '#/jobs' }, { name: 'New scroll', href: '#/new' }, { name: 'Castle', href: '#/talk' }] }];
-    ((jobs && jobs.links) || []).forEach(function (l, i) { secs.push({ k: 'l' + i, name: l.name, items: (l.items || (l.url ? [{ name: 'Open ' + l.name, href: l.url, ext: 1 }] : [])), note: l.note }); });
-    if (secs.length === 1) secs.push({ k: 'wait', name: 'More', items: [], note: 'Dobby fetches master\'s links from the Lenovo when the link is up.' });
+    var nb = needsList().filter(waitingOnYou).length;
+    var mn = $('#menu'), secs = [{ k: 'dobby', name: 'Dobby', items: [{ name: 'Jobs', href: '#/jobs', n: nb }, { name: 'New scroll', href: '#/new' }, { name: 'Castle', href: '#/talk' }] }];
+    ((jobs && jobs.links) || []).forEach(function (l, i) { secs.push({ k: 'l' + i, name: l.name, items: (l.items || (l.url ? [{ name: 'Open', href: l.url, ext: 1 }] : [])), note: l.note }); });
+    if (secs.length === 1) secs.push({ k: 'wait', name: 'More', items: [], note: 'Links load once linked.' });
     mn.innerHTML = secs.map(function (s) {
       var on = s.k === menuOpen;
       return '<div class="ms' + (on ? ' on' : '') + '"><button type="button" class="mh" data-k="' + esc(s.k) + '" aria-expanded="' + on + '">' + esc(s.name) + '<i aria-hidden="true"></i></button><div class="mbody"><div>' +
-        s.items.map(function (it) { return '<a href="' + esc(it.href) + '"' + (it.ext ? ' target="_blank" rel="noopener"' : '') + '>' + esc(it.name) + '</a>'; }).join('') +
+        s.items.map(function (it) { return '<a href="' + esc(it.href) + '"' + (it.ext ? ' target="_blank" rel="noopener"' : '') + '>' + esc(it.name) + (it.n ? '<b class="cnt">' + it.n + '</b>' : '') + '</a>'; }).join('') +
         (s.note ? '<p class="small">' + esc(s.note) + '</p>' : '') + '</div></div></div>';
     }).join('');
   }
+  // the menu is a drawer that slides in from the left over a dim scrim (ticket 2209); closed = inert, off screen
+  function menuOn() { return document.body.classList.contains('menuon'); }
   function menu(show) {
-    var mn = $('#menu'), b = $('#mb'); if (show == null) show = mn.hidden;
-    if (show) drawMenu();
-    mn.hidden = !show; b.setAttribute('aria-expanded', String(show)); document.body.classList.toggle('menuon', show);
+    var mn = $('#menu'), b = $('#mb'); if (show == null) show = !menuOn();
+    if (show) { drawMenu(); mn.hidden = false; void mn.offsetWidth; }
+    mn.inert = !show; mn.setAttribute('aria-hidden', String(!show)); b.setAttribute('aria-expanded', String(show)); document.body.classList.toggle('menuon', show);
   }
   $('#mb').onclick = function () { buzz(); menu(); };
+  $('#scrim').onclick = function () { menu(false); };
   $('#menu').onclick = function (e) {
     var h = e.target.closest('.mh');
     if (h) { var k = h.getAttribute('data-k'); menuOpen = menuOpen === k ? '' : k; $('#menu').querySelectorAll('.ms').forEach(function (s) { var on = s.querySelector('.mh').getAttribute('data-k') === menuOpen; s.classList.toggle('on', on); s.querySelector('.mh').setAttribute('aria-expanded', String(on)); }); buzz(); return; }
     if (e.target.closest('a')) { buzz(); menu(false); }
   };
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#menu').hidden) menu(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menuOn()) menu(false); });
 
   // ---------- messages from Dobby ----------
   DobbyLink.on(function (m) {
@@ -261,16 +325,23 @@
     var k = h.match(/^key\/([A-Za-z0-9_-]{40,})$/);
     if (k) { DobbyLink.setKey(k[1]); history.replaceState(null, '', location.pathname + '#/talk'); DobbyLink.start().then(function () { send({ t: 'jobs' }).catch(function () {}); }); toast('Linked to Dobby.'); h = 'talk'; }
     if (!DobbyLink.key()) { $('#main').innerHTML = '<div class="card">Open the install link from the Lenovo once to link this phone.</div>'; return; }
-    var an = h.match(/^answer\/([A-Za-z0-9_-]{10,80})\/(ship|change|look)$/);
-    if (an) { ans = { id: an[1], say: an[2] === 'look' ? '' : an[2] }; h = 'answer'; }
-    var p = /^(talk|jobs|new|answer)$/.test(h) ? h : 'talk';
-    $('#home').hidden = p === 'talk'; if (!soft && !$('#menu').hidden) menu(false);
-    if (soft && p === page && (p === 'new' || (p === 'answer' && $('#at') && $('#at').value))) return;   // don't wipe half-typed words
+    // ping links: #/jobs/<id> (tap) and #/answer/<id>/<ship|change|look> (buttons) open the Jobs screen at that card
+    var an = h.match(/^answer\/([A-Za-z0-9_-]{10,80})\/(ship|change|look)$/), jf = h.match(/^jobs\/([A-Za-z0-9_-]{10,80})$/);
+    if (!soft && (an || jf)) {
+      J.focus = (an || jf)[1]; J.tab = ''; J.pre = an ? an[2] : '';
+      if (an) { J.pin = an[1]; if (an[2] === 'change' && J.change[an[1]] == null) J.change[an[1]] = ''; }
+      history.replaceState(null, '', location.pathname + '#/jobs');
+    }
+    if (an || jf) h = 'jobs';
+    var p = /^(talk|jobs|new)$/.test(h) ? h : 'talk';
+    $('#home').hidden = p === 'talk'; if (!soft && menuOn()) menu(false);
+    $('#ttl').textContent = { talk: 'Dobby', jobs: 'Jobs', new: 'New scroll' }[p];
+    if (soft && p === page && (p === 'new' || (p === 'jobs' && document.activeElement && document.activeElement.classList.contains('chg')))) return;   // don't wipe half-typed words
     if (soft && p === 'talk' && page === 'talk') { drawLog(); return; }
     var moved = p !== page || !soft; page = p;
     document.body.classList.toggle('talkmode', p === 'talk');
     if (p !== 'talk') dropTalk();
-    ({ talk: talk, jobs: jobsPage, new: newPage, answer: answerPage })[p]();
+    ({ talk: talk, jobs: jobsPage, new: newPage })[p]();
     // slide the new page in (CSS keyframe on transform/opacity; not View Transitions, which swallow taps)
     if (moved) { var mn = $('#main'); mn.classList.remove('enter'); void mn.offsetWidth; mn.classList.add('enter'); clearTimeout(route.k); route.k = setTimeout(function () { mn.classList.remove('enter'); }, 260); }
   }
