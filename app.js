@@ -200,6 +200,23 @@
     };
   }
 
+  // ---------- Answer a stopped scroll (from a NEEDS YOU ping's Ship it / Change it, #/answer/<id>/<ship|change|look>) ----------
+  var ans = { id: '', say: '' };
+  function answerPage() {
+    var r = ((jobs && jobs.stopped) || []).filter(function (x) { return x.id === ans.id; })[0];
+    $('#main').innerHTML = '<h2>Answer Dobby</h2><div class="card">' + (r ? esc(r.n) + '<div class="small">' + esc(r.why) + '</div>' : (jobs ? 'Dobby cannot see that scroll in the stopped list, sir. Send anyway and the Lenovo will check.' : 'Dobby is fetching the scroll, sir.')) + '</div>' +
+      '<div class="two"><div><button class="go pick" id="as" aria-pressed="' + (ans.say === 'ship') + '">Ship it</button></div><div><button class="go pick" id="ac" aria-pressed="' + (ans.say === 'change') + '">Change it</button></div></div>' +
+      '<label>' + (ans.say === 'change' ? 'What to change' : 'Anything to add (optional)') + '<textarea class="f" id="at"></textarea></label><button class="go" id="asend"' + (ans.say ? '' : ' disabled') + '>Send</button>';
+    $('#as').onclick = function () { buzz(); ans.say = 'ship'; keep(); };
+    $('#ac').onclick = function () { buzz(); ans.say = 'change'; keep(); };
+    function keep() { var t = $('#at').value; history.replaceState(null, '', location.pathname + '#/answer/' + ans.id + '/' + ans.say); answerPage(); $('#at').value = t; }
+    $('#asend').onclick = function () {
+      var o = { t: 'answer', ticket: ans.id, say: ans.say, text: $('#at').value.trim() };
+      if (o.say === 'change' && !o.text) return toast('What should Dobby change, sir?');
+      var b = this; b.disabled = true; buzz(); send(o).then(function () { toast('Sent to Dobby.'); }, function () { b.disabled = false; });
+    };
+  }
+
   // ---------- Menu: stacked sections, one folds open at a time. Links come from the Lenovo (jobs.links), not from this public repo. ----------
   var menuOpen = 'dobby';
   function drawMenu() {
@@ -244,14 +261,16 @@
     var k = h.match(/^key\/([A-Za-z0-9_-]{40,})$/);
     if (k) { DobbyLink.setKey(k[1]); history.replaceState(null, '', location.pathname + '#/talk'); DobbyLink.start().then(function () { send({ t: 'jobs' }).catch(function () {}); }); toast('Linked to Dobby.'); h = 'talk'; }
     if (!DobbyLink.key()) { $('#main').innerHTML = '<div class="card">Open the install link from the Lenovo once to link this phone.</div>'; return; }
-    var p = /^(talk|jobs|new)$/.test(h) ? h : 'talk';
+    var an = h.match(/^answer\/([A-Za-z0-9_-]{10,80})\/(ship|change|look)$/);
+    if (an) { ans = { id: an[1], say: an[2] === 'look' ? '' : an[2] }; h = 'answer'; }
+    var p = /^(talk|jobs|new|answer)$/.test(h) ? h : 'talk';
     $('#home').hidden = p === 'talk'; if (!soft && !$('#menu').hidden) menu(false);
-    if (soft && p === page && p === 'new') return;   // don't wipe a half-typed ticket
+    if (soft && p === page && (p === 'new' || (p === 'answer' && $('#at') && $('#at').value))) return;   // don't wipe half-typed words
     if (soft && p === 'talk' && page === 'talk') { drawLog(); return; }
     var moved = p !== page || !soft; page = p;
     document.body.classList.toggle('talkmode', p === 'talk');
     if (p !== 'talk') dropTalk();
-    ({ talk: talk, jobs: jobsPage, new: newPage })[p]();
+    ({ talk: talk, jobs: jobsPage, new: newPage, answer: answerPage })[p]();
     // slide the new page in (CSS keyframe on transform/opacity; not View Transitions, which swallow taps)
     if (moved) { var mn = $('#main'); mn.classList.remove('enter'); void mn.offsetWidth; mn.classList.add('enter'); clearTimeout(route.k); route.k = setTimeout(function () { mn.classList.remove('enter'); }, 260); }
   }

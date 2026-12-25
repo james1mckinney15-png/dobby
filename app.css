@@ -70,3 +70,7 @@ body.talkmode main{flex:1 1 auto;min-height:0;padding:0;max-width:none;width:100
 @media(prefers-reduced-motion:reduce){#menu .ms.on .mbody{animation:none}#menu .mh i{transition:none}}
 main input:not([type=checkbox]),main select{min-height:44px}main .chk label{min-height:44px;display:inline-flex;align-items:center;gap:8px}main .chk input{width:22px;height:22px}#rf{min-height:44px;padding:0 16px}
 #nsend{min-height:48px;padding:0 24px}
+
+/* answer page (#/answer): the picked button is solid, the other is faint */
+.go.pick{width:100%}
+.go.pick[aria-pressed="false"]{opacity:.45}
