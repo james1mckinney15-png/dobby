@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1d2330">
-<meta name="app-version" content="dobby-9">
+<meta name="app-version" content="dobby-10">
 <meta name="app-clean" content="dobby-chat">
 <meta name="color-scheme" content="dark">
 <title>Dobby</title>
@@ -13,8 +13,9 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header><b>Dobby</b><span id="dot" title="Link"></span><small class="ver" data-app-version title="Dobby version"></small>
-<nav><a href="#/talk" data-p="talk">Talk</a><a href="#/jobs" data-p="jobs">Jobs</a><a href="#/new" data-p="new">New</a></nav></header>
+<header><button id="mb" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button><b>Dobby</b><span id="dot" title="Link"></span><small class="ver" data-app-version title="Dobby version"></small>
+<a id="home" href="#/talk" data-p="talk" hidden>Castle</a></header>
+<div id="menu" hidden></div>
 <section id="misty" hidden></section>
 <main id="main"></main>
 <div id="toast" hidden></div>
@@ -22,6 +23,8 @@
 <script src="wire.js"></script>
 <script src="link.js"></script>
 <script src="elf-lab.js"></script>
+<script src="castle.js"></script>
+<script src="scrolls.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

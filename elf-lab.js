@@ -465,13 +465,20 @@
     var root = el.firstChild, scene = root.querySelector('.elc-scene'), cv = scene.querySelector('canvas'), bub = scene.querySelector('.elc-bub'), txt = bub.firstChild, tail = bub.lastChild;
     var ctl = scene.querySelector('.elc-ctl'), stripEl = root.querySelector('.elc-last'), say = root.querySelector('textarea'), hist = root.querySelector('.elc-hist'), hb = hist.querySelector('.elc-hb');
     say.placeholder = o.placeholder || 'Talk to Dobby';
-    var lab = Lab(cv), scale = 1, offX = 0, timer = 0, dead = false;
+    var lab = (o.scene || Lab)(cv), scale = 1, offX = 0, timer = 0, dead = false;   // o.scene: another scene with Lab's face (castle.js)
     var rm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
     function layout() {
       if (dead) return;
       root.classList.toggle('kb', document.documentElement.classList.contains('elc-kb'));
       var w = scene.clientWidth, h = scene.clientHeight; if (!w || !h) return;
       var changed, top = 0, kb = root.classList.contains('kb');
+      if (lab.fixed) {                                        // fixed art (castle): full height, centered, sky color fills the sides
+        scale = h / lab.height(); offX = Math.round((w - lab.w * scale) / 2); changed = false;
+        scene.style.background = lab.skyTop();
+        cv.style.width = (lab.w * scale) + 'px'; cv.style.height = h + 'px'; cv.style.left = offX + 'px'; cv.style.top = '0px';
+        if (rm.matches || !timer) lab.frame(rm.matches || !timer);
+        place(); return;
+      }
       if (kb) {                                               // keyboard up: keep the floor and the elf in view
         scale = w / W; changed = lab.size(Math.ceil(h / scale)); offX = 0;
         top = Math.max(h - lab.height() * scale, -(lab.floor() + 22) * scale);
@@ -528,7 +535,9 @@
     say.addEventListener('keydown', function (e) { if (o.enterSends && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); } });
     say.addEventListener('focus', function () { setTimeout(function () { viewport(); layout(); }, 300); });
     var api = {
-      root: root, textarea: say,
+      root: root, textarea: say, scene: scene, canvas: cv, lab: lab,
+      // where a scene point (art pixels) sits on screen, for overlays such as the castle zoom
+      toScreen: function (pt) { return [offX + pt[0] * scale, (parseFloat(cv.style.top) || 0) + pt[1] * scale]; },
       layout: layout,
       setMode: function (m) { if (m !== lab.mode()) { lab.setMode(m); if (rm.matches) { lab.frame(true); place(); } } },
       // html is trusted markup built by the app (text already escaped)
