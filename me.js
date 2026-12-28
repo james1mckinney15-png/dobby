@@ -58,3 +58,4 @@ window.ME = {
     'Hello, sir! Dobby is careful with big jobs and quick with small ones.'
   ]
 };
+try { localStorage.removeItem('dobby-tasks'); } catch (e) {}   // left over from dobby-19
