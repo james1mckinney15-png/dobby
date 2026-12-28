@@ -41,15 +41,23 @@
   };
   var clean = function (text, note) {
     if (busy) return; busy = true;
-    note.textContent = 'Updating…';
+    note.textContent = 'Updating… a few seconds.';
+    // A weak signal can stall a download for minutes: after 10 seconds load the new version anyway.
+    var went = false, go = function () { if (went) return; went = true; location.replace(location.pathname + '?fresh=' + Date.now() + location.hash); };
+    setTimeout(go, 10000);
     var drop = ((document.querySelector('meta[name=app-clean]') || {}).content || '').split(/\s+/).filter(Boolean);
     var files = [];
     var fm = /FILES = \[([\s\S]*?)\]/.exec(text || '');
     if (fm) fm[1].replace(/['"]([^'"]+)['"]/g, function (_, f) { files.push(f); });
     var pre = base(mine);
-    sw.getRegistration().then(function (reg) { return reg && reg.unregister(); }).catch(function () {})
+    // unregister() waits for a new worker that is still downloading (minutes on a weak signal). Then that worker takes
+    // over by itself, so leave it be; otherwise wait 3 seconds for unregister at most.
+    sw.getRegistration().then(function (reg) {
+      if (!reg || reg.installing || reg.waiting) return;
+      return Promise.race([reg.unregister(), new Promise(function (res) { setTimeout(res, 3000); })]);
+    }).catch(function () {})
       .then(function () { return window.caches ? caches.keys() : []; })
-      .then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf(pre) === 0; }).map(function (k) { return caches.delete(k); })); })
+      .then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf(pre) === 0 && num(k) <= num(mine); }).map(function (k) { return caches.delete(k); })); })
       .catch(function () {})
       .then(function () {
         try {
@@ -58,10 +66,11 @@
             if (drop.some(function (d) { return d.slice(-1) === '*' ? k.indexOf(d.slice(0, -1)) === 0 : k === d; })) localStorage.removeItem(k);
           }
         } catch (e) {}
-        // Pull every app file past the browser's own cache, so the fresh load never mixes in an old file.
-        return Promise.all(files.map(function (f) { return fetch(f, { cache: 'reload' }).catch(function () {}); }));
+        // Pull the app's code past the browser's own cache, so the fresh load never mixes in an old file. Pictures and
+        // picture data are left to the new service worker: they are many MB, and waiting on them looked like a dead button.
+        return Promise.all(files.filter(function (f) { return !/\.(bin|png|jpe?g|webp|woff2)$/.test(f); }).map(function (f) { return fetch(f, { cache: 'reload' }).catch(function () {}); }));
       })
-      .then(function () { location.replace(location.pathname + '?fresh=' + Date.now() + location.hash); });
+      .then(go, go);
   };
   var popup = function (v, text) {
     if (open || declined || document.getElementById('app-update')) return; open = true;
