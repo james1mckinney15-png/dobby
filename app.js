@@ -292,12 +292,12 @@
   function drawMenu() {
     var nb = needsList().filter(waitingOnYou).length;
     var mn = $('#menu'), secs = [{ k: 'dobby', name: 'Dobby', items: [{ name: 'Jobs', href: '#/jobs', n: nb }, { name: 'New scroll', href: '#/new' }, { name: 'Castle', href: '#/talk' }] }];
-    ((jobs && jobs.links) || []).forEach(function (l, i) { secs.push({ k: 'l' + i, name: l.name, items: (l.items || (l.url ? [{ name: 'Open', href: l.url, ext: 1 }] : [])), note: l.note }); });
-    if (secs.length === 1) secs.push({ k: 'wait', name: 'More', items: [], note: 'Links load once linked.' });
+    secs.push({ k: 'meals', name: 'Meals', items: [{ name: 'Meal planner', href: '#/meals' }] }, { k: 'budget', name: 'Budget', items: [{ name: 'Budget', href: '#/budget' }] }, { k: 'workout', name: 'Workout', items: [{ name: 'Workout', href: '#/workout' }] });
+    secs.push({ k: 'more', name: 'More apps', items: [{ name: 'VibeCam', soon: 1 }, { name: 'Shop Helper', soon: 1 }] });
     mn.innerHTML = secs.map(function (s) {
       var on = s.k === menuOpen;
       return '<div class="ms' + (on ? ' on' : '') + '"><button type="button" class="mh" data-k="' + esc(s.k) + '" aria-expanded="' + on + '">' + esc(s.name) + '<i aria-hidden="true"></i></button><div class="mbody"><div>' +
-        s.items.map(function (it) { return '<a href="' + esc(it.href) + '"' + (it.ext ? ' target="_blank" rel="noopener"' : '') + '>' + esc(it.name) + (it.n ? '<b class="cnt">' + it.n + '</b>' : '') + '</a>'; }).join('') +
+        s.items.map(function (it) { if (it.soon) return '<div class="soon"><span>' + esc(it.name) + '</span><em>Coming soon</em></div>'; return '<a href="' + esc(it.href) + '"' + (it.ext ? ' target="_blank" rel="noopener"' : '') + '>' + esc(it.name) + (it.n ? '<b class="cnt">' + it.n + '</b>' : '') + '</a>'; }).join('') +
         (s.note ? '<p class="small">' + esc(s.note) + '</p>' : '') + '</div></div></div>';
     }).join('');
   }
@@ -317,6 +317,29 @@
   };
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menuOn()) menu(false); });
 
+  // ---------- Meals, Budget, Workout: frames (ticket 2121). The planner link arrives from the Lenovo in jobs.links (entry with "exec"); nothing private lives in this repo. ----------
+  var FRAMES = { meals: 1, budget: 1, workout: 1 };
+  function planner() { var l = ((jobs && jobs.links) || []).filter(function (x) { return x && x.exec && /^https:\/\/script\.google\.com\//.test(x.exec); })[0]; return l ? { exec: l.exec, url: l.url || l.exec } : null; }
+  function tod() { var h = new Date().getHours(); return h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'noon' : h >= 17 && h < 23 ? 'night' : 'midnight'; }
+  function frameSrc(which) {
+    var pl = planner();
+    if (which === 'workout') return '../workouts/index.html?owner=drew&embed=1' + (pl ? '&fit=' + encodeURIComponent(pl.exec) : '') + '&t=' + Date.now() + '#/today';
+    return pl ? pl.exec + (pl.exec.indexOf('?') < 0 ? '?' : '&') + 'embed=1&tab=' + which + '&tod=' + tod() + '&t=' + Date.now() : '';
+  }
+  function framePage(which) {
+    var name = { meals: 'Meals', budget: 'Budget', workout: 'Workout' }[which], pl = planner(), m = $('#main');
+    if (which !== 'workout' && !pl) { m.innerHTML = '<div class="card">Links load once linked.</div>'; return; }
+    m.innerHTML = '<iframe class="wframe" id="wf" title="' + name + '" src="' + esc(frameSrc(which)) + '"></iframe>' + (which !== 'workout' ? '<a class="obrowser" target="_blank" rel="noopener" href="' + esc(pl.url) + '">Open in browser</a>' : '');
+  }
+  // every app open and return: the open frame gets fresh numbers; otherwise Workout loads once in a hidden frame so it sends its numbers to the planner
+  function refreshFrames() {
+    if (!DobbyLink.key()) return;
+    if (FRAMES[page]) { var f = $('#wf'); if (f) f.src = frameSrc(page); return; }
+    if (!planner()) return;
+    var old = $('#wkbg'); if (old) old.remove();
+    var b = document.createElement('iframe'); b.id = 'wkbg'; b.setAttribute('aria-hidden', 'true'); b.tabIndex = -1; b.src = frameSrc('workout'); document.body.appendChild(b);
+    setTimeout(function () { if (b.parentNode) b.remove(); }, 20000);
+  }
   // ---------- messages from Dobby ----------
   DobbyLink.on(function (m) {
     if (m.t === '_up' || m.t === '_down') { $('#dot').className = m.t === '_up' ? 'on' : ''; return; }
@@ -349,20 +372,22 @@
       history.replaceState(null, '', location.pathname + '#/jobs');
     }
     if (an || jf) h = 'jobs';
-    var p = /^(talk|jobs|new)$/.test(h) ? h : 'talk';
+    var p = /^(talk|jobs|new|meals|budget|workout)$/.test(h) ? h : 'talk';
     $('#home').hidden = p === 'talk'; if (!soft && menuOn()) menu(false);
-    $('#ttl').textContent = { talk: 'Dobby', jobs: 'Jobs', new: 'New scroll' }[p];
+    $('#ttl').textContent = { talk: 'Dobby', jobs: 'Jobs', new: 'New scroll', meals: 'Meals', budget: 'Budget', workout: 'Workout' }[p];
     if (soft && p === page && (p === 'new' || (p === 'jobs' && document.activeElement && document.activeElement.classList.contains('chg')))) return;   // don't wipe half-typed words
     if (soft && p === 'talk' && page === 'talk') { drawLog(); return; }
+    if (soft && p === page && FRAMES[p] && $('#wf')) return;   // never reload a frame because a message arrived
     var moved = p !== page || !soft; page = p;
-    document.body.classList.toggle('talkmode', p === 'talk');
+    document.body.classList.toggle('talkmode', p === 'talk'); document.body.classList.toggle('framemode', !!FRAMES[p]);
     if (p !== 'talk') dropTalk();
-    ({ talk: talk, jobs: jobsPage, new: newPage })[p]();
+    ({ talk: talk, jobs: jobsPage, new: newPage, meals: function () { framePage('meals'); }, budget: function () { framePage('budget'); }, workout: function () { framePage('workout'); } })[p]();
     // slide the new page in (CSS keyframe on transform/opacity; not View Transitions, which swallow taps)
     if (moved) { var mn = $('#main'); mn.classList.remove('enter'); void mn.offsetWidth; mn.classList.add('enter'); clearTimeout(route.k); route.k = setTimeout(function () { mn.classList.remove('enter'); }, 260); }
   }
   window.addEventListener('hashchange', function () { route(false); });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#home')) buzz(); }, true);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshFrames(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && DobbyLink.ready() && Date.now() - jobsAsked > 30000) askJobs().catch(function () {}); });
   setInterval(function () { if (!document.hidden && DobbyLink.ready()) askJobs().catch(function () {}); }, 300000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});

@@ -71,7 +71,7 @@
     var box = document.createElement('div');
     box.style.cssText = 'background:#1b2130;color:#eef1f6;border-radius:14px;padding:20px;max-width:360px;width:100%;box-sizing:border-box;box-shadow:0 8px 30px rgba(0,0,0,.5);font:16px/1.4 system-ui,sans-serif';
     var t = document.createElement('p'); t.id = 'app-update-t'; t.style.cssText = 'margin:0 0 6px;font-weight:700;font-size:18px';
-    t.textContent = 'A new update is available for this app. Download it now?';
+    t.textContent = 'A new update is available. Download it now?';
     var note = document.createElement('p'); note.style.cssText = 'margin:0 0 16px;color:#aab3c2;font-size:14px';
     note.textContent = 'Version ' + v + ' (this phone has ' + mine + ').';
     var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px';

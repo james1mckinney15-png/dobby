@@ -133,3 +133,13 @@ body .sread .ft button{background:var(--gd);color:#1a1405}
 #app-update-yes{background:var(--gd)!important;color:#1a1405!important;border-radius:12px!important}#app-update-no{background:var(--pg)!important;border:1px solid var(--bd)!important;border-radius:12px!important}
 @media(min-width:600px){#app-update{align-items:center!important}#app-update>div{border-radius:18px!important}}
 @keyframes u-up{from{transform:translateY(100%)}to{transform:none}}
+
+/* ticket 2121: frame pages and coming-soon apps */
+body.framemode{height:var(--vvh,100dvh);display:flex;flex-direction:column;overflow:hidden}body.framemode header{position:relative;flex:none}
+body.framemode main{flex:1 1 auto;min-height:0;padding:0;max-width:none;width:100%;display:flex;flex-direction:column}
+.wframe{flex:1 1 auto;width:100%;min-height:0;border:0;display:block;background:var(--pg,#12141c)}
+body.framemode main>.card{margin:12px}
+.obrowser{flex:none;display:flex;align-items:center;justify-content:center;min-height:44px;font-size:13px;color:#9aa4b8}
+#wkbg{position:fixed;width:1px;height:1px;left:-10px;top:-10px;border:0;opacity:0;pointer-events:none}
+#menu .soon{display:flex;align-items:center;justify-content:space-between;min-height:48px;margin:0 10px;padding:0 16px;color:#8b93a3;font-size:15px}
+#menu .soon em{font-style:normal;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid #3a4258;color:#c9a64a;background:#1b2130}
