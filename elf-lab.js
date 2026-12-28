@@ -404,7 +404,7 @@
 
   // ---------- styles (injected once) ----------
   var CSS = '.elc{display:flex;flex-direction:column;height:100%;min-height:0;width:100%;position:relative;background:#140f1c;color:#e7eaf0;overflow:hidden}' +
-    '.elc-scene{flex:1 1 auto;min-height:90px;position:relative;overflow:hidden;background:#140f1c}' +
+    '.elc-scene{flex:1 1 auto;min-height:90px;position:relative;overflow:hidden;overflow:clip;background:#140f1c}' +
     '.elc-scene canvas{position:absolute;image-rendering:pixelated;image-rendering:crisp-edges;display:block}' +
     '.elc-ctl{position:absolute;top:8px;right:8px;z-index:3;display:flex;gap:6px}' +
     '.elc-ctl button{font:600 13px/1 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;border:0;border-radius:16px;padding:8px 12px;background:#000a;color:#fff;box-shadow:0 1px 4px #0006;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}' +
@@ -494,6 +494,7 @@
     }
     function place() {
       if (bub.hidden) return;
+      if (scene.scrollLeft || scene.scrollTop) { scene.scrollLeft = 0; scene.scrollTop = 0; }   // focus on a bubble button can scroll the clipped scene sideways
       var w = scene.clientWidth, h = scene.clientHeight, a = lab.anchor(), top0 = parseFloat(cv.style.top) || 0;
       var ax = offX + a[0] * scale, ay = top0 + a[1] * scale, kb = root.classList.contains('kb');
       var side = scene.querySelector('.scol') ? Math.min(Math.max(46, w * 0.15), 120) + 10 : 8;   // keep clear of the scroll columns (scrolls.js)

@@ -5,7 +5,15 @@
   // Replies come from ntfy.sh (subscribing works from a web page). Sending goes to the Dobby relay (Apps Script web app),
   // because ntfy.sh refuses posts from other websites. RELAY is the relay's /exec address (not a secret).
   var RELAY = 'https://script.google.com/macros/s/AKfycbzFafMYpkfeOdRrn2qVI7JB-MuIhx5HUsZ4pAWP3w1j4PA0BQB4un7rxCTuNAW78WCm/exec';
-  var NTFY = 'https://ntfy.sh', KEY = 'dobby-key', SINCE = 'dobby-since', SEEN = 'dobby-seen';
+  var NTFY = 'https://ntfy.sh', KEY = ME.K.key, SINCE = ME.K.since, SEEN = ME.K.seen;   // names from me.js: both Dobby apps share this origin, each has its own
+  // wk-mh-9 renamed dobby-* to mh-dobby-* with no carry-over, so phones linked before it came up "not linked".
+  // Carry the old key over once, only where her old app left its own marks (dobby-tasks / dobby-greet-recent; Drew's app never writes those).
+  // mh-dobby-moved=1 until the listener answers as Misty (dobby.js then copies her old chat); a wrongkey answer drops the key.
+  try {
+    if (ME.carry && !localStorage.getItem(KEY) && localStorage.getItem('dobby-key') && localStorage.getItem('mh-dobby-nocarry') !== localStorage.getItem('dobby-key') && (localStorage.getItem('dobby-tasks') !== null || localStorage.getItem('dobby-greet-recent') !== null)) {
+      localStorage.setItem(KEY, localStorage.getItem('dobby-key')); localStorage.setItem('mh-dobby-moved', '1');
+    }
+  } catch (e) {}
   var w = null, es = null, handlers = [], seen = {}, mine = {};
   try { (JSON.parse(localStorage.getItem(SEEN) || '[]')).forEach(function (s) { seen[s] = 1; }); } catch (e) {}
   function remember(sig) { seen[sig] = 1; var a = Object.keys(seen); if (a.length > 300) { a = a.slice(-200); seen = {}; a.forEach(function (s) { seen[s] = 1; }); } try { localStorage.setItem(SEEN, JSON.stringify(a)); } catch (e) {} }
@@ -40,6 +48,7 @@
         if (!m || seen[m._sig]) return;
         remember(m._sig);
         if (m.t === '_part') m = joinPart(m); if (!m) return;
+        m._at = ev.time || 0;   // ntfy send time (s): unseal is async, so replayed messages can finish out of order
         handlers.forEach(function (f) { try { f(m); } catch (x) {} });
       };
       es.onerror = function () { handlers.forEach(function (f) { try { f({ t: '_down' }); } catch (x) {} }); };

@@ -1,0 +1,73 @@
+// Jobs pages (#/jobs, #/new, #/answer/<id>/<say>) and the "Your jobs" part of the history sheet. Works only when ME.jobs is set (me.js).
+// The list comes from the Lenovo listener and is kept on the phone, so an open shows it at once.
+(function () {
+  'use strict';
+  if (!window.ME || !ME.jobs) return;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function $(s) { return document.querySelector(s); }
+  function toast(t) { if (window.App && App.toast) App.toast(t); }
+  function put(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function get(k, d) { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } }
+  function send(o) { return DobbyLink.send(o).catch(function () { toast('Not sent. Check your signal.'); throw new Error('x'); }); }
+  var JOBS = ME.K.jobs, TELL = ME.K.tell, tells = get(TELL, {}), asked = 0, readWait = {};
+  var J = { tab: '', focus: '', pre: '', pin: '', flash: '', doneOpen: false, sent: {}, change: {}, read: {}, msg: {} };
+  // Only this person's own rows are kept, whatever the listener sends.
+  function own(m) { ['queue', 'running', 'done', 'stopped'].forEach(function (k) { m[k] = (m[k] || []).filter(function (r) { return r && (!r.who || r.who === ME.who); }); }); delete m.misty; return m; }
+  var jobs = get(JOBS, null); if (jobs && jobs.t !== 'jobs') jobs = null; if (jobs) { own(jobs); put(JOBS, jobs); }
+  function links() {   // the planner's address comes with the job list, never from this public code
+    var l = ((jobs && jobs.links) || []).filter(function (x) { return x && x.exec; })[0], s = window.Store && Store.get();
+    if (!l || !s || !window.FitLink || !FitLink.okUrl(l.exec) || s.settings.fitUrl === l.exec) return;
+    s.settings.fitUrl = l.exec; Store.save(); FitLink.send(true);
+    if (window.App && $('#app').classList.contains('tabmode') && !$('#tabF')) App.route();
+  }
+  links();
+  function ask(full) { asked = Date.now(); return send({ t: 'jobs', have: !full && jobs && jobs.h ? jobs.h : '' }); }
+
+  var HOLD = { 'paused-5h': 'Paused: 5-hour limit', 'paused-weekly': 'Paused: weekly cap', 'spend-limit': 'Paused: spend limit', limit: 'Paused: usage limit' };
+  function plain(s) {   // last-line cleanup in case the listener sends raw notes
+    var t = String(s || '').replace(/^JOBBOX:\s*[\w-]+\s*\|\s*/i, '').replace(/\[[^\]]*\]/g, ' ').replace(/\b(dobby|wk-mh|sw)-\d+\b/gi, ' ').replace(/\b(?=[a-f]*\d)[0-9a-f]{7,40}\b/g, ' ')
+      .replace(/,?\s*\bsir\b/gi, '').replace(/\bmaster's\b/gi, 'your').replace(/\bmaster\b/gi, 'you').replace(/!+/g, '.').replace(/\s+([.,])/g, '$1').replace(/\s+/g, ' ').trim();
+    return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
+  }
+  function clock(ms) { var d = new Date(ms); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+  function list(k) { return (jobs && jobs[k]) || []; }
+  function waitingOnYou(r) { var s = J.sent[r.id] || r.said; return r.ask && s !== 'sent' && s !== 'later'; }
+  function asks() { return list('stopped').filter(function (r) { return r.ask; }); }
+  function needs() { return asks().filter(waitingOnYou).length; }
+  function today() { var t = new Date().setHours(0, 0, 0, 0); return list('done').filter(function (r) { return !r.at || r.at >= t; }); }
+  function room(busy) {   // Dobby's room in the castle (castle.js ROOMS) from what he is doing
+    var run = list('running')[0], h = new Date().getHours();
+    if (jobs && jobs.hold) return 'sleep';
+    if (run) return /^(idle|build|test|read|file|free|wait|house|sleep)$/.test(run.doing || '') ? run.doing : 'build';
+    if (busy) return 'read';
+    if (list('queue').some(function (r) { return r.held; })) return 'wait';
+    return h >= 23 || h < 5 ? 'sleep' : 'idle';
+  }
+
+  // ---------- pieces used by the page and the history sheet ----------
+  function shot(id) { return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz='; }
+  function fl(r) { return J.flash === r.id ? ' flash' : ''; }
+  function needCard(r) {
+    var s = J.sent[r.id] || r.said, ch = J.change[r.id], id = esc(r.id);
+    var h = '<article class="jc need' + fl(r) + '" id="c-' + id + '"><h3>' + esc(r.n) + '</h3><p class="ln">' + esc(plain(r.line || r.why) || 'Needs your answer.') + '</p>';
+    if (r.shots && r.shots.length) h += '<div class="shots">' + r.shots.map(function (x, i) { return '<button type="button" class="th" data-shot="' + esc(x) + '" aria-label="Screenshot ' + (i + 1) + '"><img alt="" loading="lazy" referrerpolicy="no-referrer" src="' + shot(x) + 'w480"><span>Screenshot</span></button>'; }).join('') + '</div>';
+    if (s === 'sent') return h + '<p class="sent">Sent to Dobby</p></article>';
+    if (ch != null) return h + '<textarea class="chg" data-chg="' + id + '" placeholder="What to change">' + esc(ch) + '</textarea><div class="acts"><button class="pri" data-go="change" data-t="' + id + '">Send</button><button class="sec" data-x="' + id + '">Cancel</button></div></article>';
+    var chg = '<button class="sec" data-chgo="' + id + '">Change it</button>', no = s === 'later' ? '' : '<button class="sec" data-go="later" data-t="' + id + '">Not now</button>';
+    return h + (s === 'later' ? '<p class="park">Not now</p>' : '') + '<div class="acts"><button class="pri' + (J.pre === 'ship' && J.flash === r.id ? ' hint' : '') + '" data-go="' + (r.ask === 'review' ? 'ship' : 'yes') + '" data-t="' + id + '">' + (r.ask === 'review' ? 'Ship it' : 'Yes') + '</button>' + (r.ask === 'review' ? chg : no || chg) + '</div></article>';
+  }
+  function runCard(r) {
+    var at = Date.parse(r.since || ''), id = esc(r.id), m = J.msg[r.id], l = tells[r.id] || [];
+    return '<article class="jc run' + fl(r) + '" id="c-' + id + '"><h3>' + esc(r.n) + '</h3><p class="ln">' + esc(r.line || 'Working on it') + (at ? ' · since ' + clock(at) : '') + '</p><div class="prog" role="progressbar" aria-label="Working"><i></i></div>' +
+      (m == null ? '' : '<div class="tl">' + (l.length ? l.map(function (x) { return '<div class="m ' + (x.w === 'me' ? 'me' : 'dob') + '">' + esc(x.x) + '</div>'; }).join('') : '<p class="ln">Dobby reads messages here between his steps.</p>') + '</div><textarea class="chg" data-msg="' + id + '" placeholder="Message to this job">' + esc(m) + '</textarea>') +
+      '<div class="acts">' + (m == null ? '<button class="sec" data-tell="' + id + '">Message</button>' : '<button class="pri" data-say="' + id + '">Send</button><button class="sec" data-mx="' + id + '">Close</button>') + '</div></article>';
+  }
+  function queueRow(r, i) {
+    var id = esc(r.id), t = J.read[r.id];
+    return '<div class="li" id="c-' + id + '"><span>' + esc(r.n) + '</span>' + (r.held ? '<span class="tag">Held</span>' : '') + (r.id ? '<button class="sec" data-read="' + id + '">' + (t == null ? 'Read' : 'Hide') + '</button>' + (i ? '<button class="sec" data-up="' + id + '">Up</button>' : '') : '') + (t == null ? '' : '<pre>' + esc(t) + '</pre>') + '</div>';
+  }
+  function colRow(r) { var l = plain(r.line || r.why); return '<div class="li col' + fl(r) + '" id="c-' + esc(r.id) + '"><span>' + esc(r.n) + '</span>' + (l ? '<small>' + esc(l) + '</small>' : '') + '</div>'; }
+  function box(a, f, none) { return a.length ? '<div class="list">' + a.map(f).join('') + '</div>' : '<div class="none">' + none + '</div>'; }
+  window.JobsParts = { J: J, esc: esc, $: $, toast: toast, put: put, send: send, own: own, links: links, ask: ask, HOLD: HOLD, clock: clock, list: list, asks: asks, waitingOnYou: waitingOnYou, today: today, shot: shot, needCard: needCard, runCard: runCard, queueRow: queueRow, colRow: colRow, box: box, needs: needs, room: room, tells: tells, TELL: TELL, JOBS: JOBS, readWait: readWait,
+    asked: function () { return asked; }, jobs: function () { return jobs; }, set: function (j) { jobs = j; } };
+})();

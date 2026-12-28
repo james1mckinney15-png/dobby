@@ -1,37 +1,53 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#12141c">
-<meta name="app-version" content="dobby-19">
+<meta name="theme-color" content="#20384f">
+<meta name="app-version" content="dobby-20">
 <meta name="app-clean" content="dobby-chat">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Dobby">
 <title>Dobby</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="48x48" href="icon-48.png">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" href="icon-48.png" sizes="48x48"><link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta property="og:title" content="Dobby">
-<meta property="og:image" content="og-image.png">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="og-image.png">
+<meta property="og:title" content="Dobby"><meta property="og:type" content="website"><meta property="og:image" content="og-image.png">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Dobby"><meta name="twitter:image" content="og-image.png">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header><button id="mb" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button><b id="ttl">Dobby</b><span id="dot" title="Link"></span><small class="ver" data-app-version title="Dobby version"></small>
-<a id="home" href="#/talk" data-p="talk" hidden>Castle</a></header>
-<div id="scrim" aria-hidden="true"></div>
-<div id="menu" hidden inert aria-hidden="true"></div>
-<section id="misty" hidden></section>
-<main id="main"></main>
-<div id="toast" hidden></div>
+<div id="app">
+  <nav id="rail" aria-label="Main menu"></nav>
+  <aside id="list" aria-label="List"></aside>
+  <main id="main" tabindex="-1"></main>
+</div>
+<div id="sheet" class="sheet" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<script src="me.js"></script>
+<script>
+// ?owner=drew is Drew's own Workout pages inside his Dobby: no chat, no update popup, no service worker (his Dobby does those).
+// ver.js does nothing without the app-version meta, so it is taken out for him.
+var EMB = /[?&]owner=drew(?:&|#|$)/.test(location.search);
+function inc(f) { document.write('<script src="' + f + '"><\/script>'); }
+if (EMB) { var vm = document.querySelector('meta[name=app-version]'); if (vm) vm.remove(); }
+</script>
 <script src="ver.js"></script>
-<script src="wire.js"></script>
-<script src="link.js"></script>
-<script src="elf-lab.js"></script>
-<script src="castle.js"></script>
-<script src="scrolls.js"></script>
+<script src="pics.js"></script>
+<script src="data-exercises.js"></script>
+<script src="data-extra.js"></script>
+<script src="data-body.js"></script>
+<script src="data-map.js"></script>
+<script src="figure.js"></script>
+<script src="engine.js"></script>
+<script src="store.js"></script>
+<script src="sync.js"></script>
+<script src="food.js"></script>
+<script src="fitlink.js"></script>
+<script src="body3d.js"></script>
+<script>if (!EMB) ['wire', 'link', 'castle', 'elf-lab', 'jobs', 'jobs-page', 'dobby'].forEach(function (f) { inc(f + '.js'); });</script>
 <script src="app.js"></script>
 </body>
 </html>

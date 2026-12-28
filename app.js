@@ -1,398 +1,1183 @@
-// Dobby app (Drew only): Talk with Dobby, see the job box, send new tickets, handle Misty's tasks. All traffic goes through link.js.
+// Main page code: menus, lists, exercise pages, body map, Quick select, workout logging, plan, progress, settings.
 (function () {
   'use strict';
-  var $ = function (s) { return document.querySelector(s); };
+  var S = window.Store, E = window.Engine;
+  var ALL = (window.EK_EXERCISES || []).concat(window.EXTRA_EXERCISES || []);
+  var BY = {}; ALL.forEach(function (e) { BY[e.id] = e; });
+  // One-arm and one-leg moves: she logs her left and right side separately.
+  var UNI_RE = /one[- ]arm|one[- ]leg|single[- ]arm|single[- ]leg|alternat|lunge|step[- ]?up|side plank/i;
+  var UNI_IDS = ['ek0017', 'ek0220', 'ek0221', 'ek0008', 'ek0033', 'ek0135', 'ek0034', 'ek0176', 'ek0267', 'ek0252', 'ek0024', 'ek0294', 'ek0131', 'ek0182', 'ek0204', 'ek0208', 'ek0111', 'ek0002', 'ek0270', 'ek0293', 'mv-birddog', 'mv-donkey', 'mv-abduction', 'mv-row1'];
+  function isUni(ex) { return !!ex && ex.kind !== 'stretch' && ex.load !== 'hold' && (UNI_IDS.indexOf(ex.id) >= 0 || UNI_RE.test(ex.name)); }
+  var byName = function (a, b) { return a.name.localeCompare(b.name); };
+  var WORKOUTS = ALL.filter(function (e) { return e.kind === 'workout'; }).sort(byName);
+  var STRETCHES = ALL.filter(function (e) { return e.kind === 'stretch'; }).sort(byName);
+  var G = window.BODY_GROUPS, AREAS = window.QUICK_AREAS;
+  var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var FULL = S.DAYS_FULL, ORDER = [1, 2, 3, 4, 5, 6, 0]; // weeks shown Monday first
+  var EQUIP = { dumbbell: 'Dumbbells', barbell: 'Barbell', machine: 'Machine', cable: 'Cable machine', band: 'Band', plate: 'Weight plate', body: 'Body weight' };
+  var $ = function (s, el) { return (el || document).querySelector(s); };
+  var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function toast(t) { var e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.k); toast.k = setTimeout(function () { e.hidden = true; }, 3000); }
-  var CHAT = 'dobby-chat', chat = []; try { chat = JSON.parse(localStorage.getItem(CHAT) || '[]'); } catch (e) {}
-  // Last job list stays on the phone (JOBS), so an open shows it at once; the listener answers "same" when nothing changed
-  // (one small ntfy message instead of a big split list; ntfy allows 250 messages a day, ticket job-20261224-1104).
-  var JOBS = 'dobby-app-jobs', jobs = null, jobsAsked = 0, waiting = {}, page = 'talk', pend = [], shown = -1;
-  try { jobs = JSON.parse(localStorage.getItem(JOBS) || 'null'); if (jobs && jobs.t !== 'jobs') jobs = null; } catch (e) {}
-  function askJobs(full) { jobsAsked = Date.now(); return send({ t: 'jobs', have: !full && jobs && jobs.h ? jobs.h : '' }); }
-  function buzz() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} }
-  function saveChat() { chat = chat.slice(-80); localStorage.setItem(CHAT, JSON.stringify(chat)); }
-  function send(o) { return DobbyLink.send(o).catch(function () { toast('Not sent. Check the signal.'); throw new Error('x'); }); }
+  function st() { return S.get(); }
+  function units() { return st().settings.units || 'lb'; }
+  function today() { return E.isoDay(Date.now()); }
+  function fmtW(w, ex) { if (w == null || w === '') return ''; if (ex && ex.load === 'band') return bandName(w); return E.fmt(w, units()) + (ex && ex.equip === 'dumbbell' ? ' each' : ''); }
+  function bandName(i) { var b = st().eq.bands || []; return b[i] || ('band ' + (+i + 1)); }
+  function gname(g) { return G[g] ? G[g].name : g; }
+  function niceDate(d) { var t = new Date(E.toDay(d)); return t.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); }
+  function toast(m) { var t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(function () { t.hidden = true; }, 2600); }
+  // Pictures: on the website they are packed into a few big files (GitHub's uploader takes 100 files at a time).
+  var Img = window.Img = (function () {
+    var P = window.IMG_PACKS, bufs = {}, urls = {};
+    function pack(i) {
+      if (!bufs[i]) bufs[i] = fetch(P.files[i]).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(function (e) { delete bufs[i]; throw e; });
+      return bufs[i];
+    }
+    function url(path) {
+      var e = P && P.idx[path];
+      if (!e) return Promise.resolve(path);
+      if (!urls[path]) urls[path] = pack(e[0]).then(function (b) { return URL.createObjectURL(new Blob([b.slice(e[1], e[1] + e[2])], { type: 'image/png' })); }).catch(function (x) { delete urls[path]; throw x; });
+      return urls[path];
+    }
+    function fill(root) {
+      $$('img[data-img]', root).forEach(function (im) {
+        var p = im.getAttribute('data-img'); im.removeAttribute('data-img');
+        url(p).then(function (u) { im.src = u; }).catch(function () { im.alt = 'Picture not loaded. Check your signal.'; });
+      });
+    }
+    new MutationObserver(function () { fill(document); }).observe(document.documentElement, { childList: true, subtree: true });
+    return { url: url, fill: fill };
+  })();
+  var cleanups = [];
+  function onLeave(f) { cleanups.push(f); }
 
-  // ---------- Misty card (pinned while any Misty task is not cleared) ----------
-  function mistyCard() {
-    var box = $('#misty'), list = jobs ? jobs.misty.filter(function (t) { return !t.cleared || (t.out && t.s === 'held'); }) : [];
-    box.hidden = !list.length; if (!list.length) return;
-    box.innerHTML = '<h3>Misty\'s tasks</h3>' + list.map(function (t) {
-      // Put live / Undo for her changes live only here (her app has no requests menu). Take turns: a new kind of task joins the turns (ticket 1446).
-      var b = t.out && t.s === 'held' ? '<button class="go" data-a="ok" data-t="' + t.id + '">OK</button><button class="no" data-a="no" data-t="' + t.id + '">No</button>'
-        : t.s === 'ready' ? '<button class="go" data-a="live" data-t="' + t.id + '">Put live</button><button data-a="clear" data-t="' + t.id + '">Seen</button>'
-        : t.s === 'live' ? '<button class="no" data-a="undo" data-t="' + t.id + '">Undo</button><button data-a="clear" data-t="' + t.id + '">Seen</button>'
-        : (t.ord ? '<button class="go" data-a="place" data-t="' + t.id + '">Take turns</button>' : '') + '<button data-a="clear" data-t="' + t.id + '">Seen</button>' + (t.up ? '' : '<button data-a="up" data-t="' + t.id + '">Move up</button>');
-      return '<div class="mt"><span>' + esc(t.title) + (t.say ? ' <span class="small">' + esc(t.say) + '</span>' : '') + (t.out ? ' <span class="tag h">Outside</span>' : '') + (t.ord ? ' <span class="tag h">Needs order</span>' : t.edits ? ' <span class="tag">Edit</span>' : '') + ' <span class="tag">' + esc(t.s) + '</span></span>' + b + '</div>';
-    }).join('');
-  }
-  $('#misty').onclick = function (e) {
-    var b = e.target.closest('button[data-a]'); if (!b) return;
-    b.disabled = true; send({ t: b.getAttribute('data-a'), task: b.getAttribute('data-t') }).then(function () { toast('Sent.'); });
+  // ---------- menu ----------
+  var MENU = [['today', '📅', 'Today'], ['body', '🧍', 'Body'], ['quick', '⚡', 'Quick select'], ['workouts', '🏋️', 'Workouts A–Z'], ['stretches', '🧘', 'Stretches A–Z'], ['plan', '🗓️', 'My plan'], ['progress', '📈', 'Tracking'], ['food', '🍽️', 'Food'], ['settings', '⚙️', 'Settings']];
+  // One Dobby app (ticket 1909 part 4): Meals and Budget are built-in tabs next to the Health pages, all from the three-line menu.
+  var ME = window.ME, JOBS = !!(ME.jobs && window.DobbyJobs), DOBBY = ['dobby', '🧝', 'Dobby'];
+  var EMB = !!window.EMB; // ?owner=drew: only the Workout pages, no chat, no Meals or Budget
+  // The planner page's own sections (its TABS / PTABS keys), shown inside the app; def = the one a bare #/meals or #/budget opens.
+  var SECS = {
+    meals: { name: 'Meals', def: 'check', list: [['check', '🍽️', 'Dinner check'], ['meals', '🥘', 'Week\'s meals'], ['list', '🛒', 'Shopping list'], ['food', '📒', 'Food log']] },
+    budget: { name: 'Budget', def: 'home', list: [['misty', '❓', 'Misty\'s question'], ['home', '🏠', 'Home'], ['accounts', '🏦', 'Accounts'], ['spending', '💸', 'Spending'], ['cats', '🗂️', 'Budget amounts'], ['charges', '🧾', 'Charges'], ['save', '🐷', 'Bill savings'], ['rules', '📏', 'Rules'], ['new', '🏷️', 'Uncategorized'], ['alerts', '🔔', 'Alerts'], ['recalc', '🔄', 'Recalc'], ['info', 'ℹ️', 'Information']] }
   };
-
-  // ---------- Talk: elf lab scene on top (elf-lab.js), Dobby's reply in a bubble on the elf, last sent line, prompt bar ----------
-  var GREET = [
-    'Master is back! Dobby has kept the lab warm, sir.',
-    'Dobby is here, sir. What shall Dobby do?',
-    'Good to see you, master. Dobby is ready for work.',
-    'Dobby bows low. Welcome back, sir!',
-    'Master has come to the lab! Dobby is very glad.',
-    'Dobby has his sleeves rolled up, sir. Give him a job.',
-    'Hello, master! Dobby is all ears, both of them.',
-    'Dobby was just tidying the potions, sir. What is it?',
-    'Sir! Dobby hoped master would stop by.',
-    'Dobby is listening, master. Say it however it comes.',
-    'Ready when master is. Dobby is not going anywhere.',
-    'Dobby can turn real work into a job-box ticket, sir. Just say it.',
-    'Master needs something? Dobby is quick about it.',
-    'Dobby has stirred the cauldron and swept the floor, sir. Ready.',
-    'Hello, sir! Dobby is warmed up and eager.',
-    'Dobby is honored, master. What shall it be today?',
-    'Back again, sir! Dobby missed master.',
-    'Dobby is standing by, master. Just say the word.',
-    'A small job or a big one, sir? Dobby likes both.',
-    'Dobby keeps the job box humming, master. Ask him anything.',
-    'Master! Dobby was reading up on new tricks.',
-    'Dobby tips his cap to master.',
-    'Hello, master. The fire is lit and Dobby is ready.',
-    'Dobby has fresh ink and fresh ideas, sir.',
-    'Master is here, and Dobby could not be happier.',
-    'Dobby will write it up plain, sir, before he builds a thing.',
-    'Hello, sir! No job is too small for Dobby.',
-    'Dobby waves both hands. Welcome, master!',
-    'Tell Dobby what is wanted, sir, and he will see to it.',
-    'Dobby is at master\'s service, as always.',
-    'Sir! Dobby has dusted every shelf. What next?',
-    'Good day, master. Dobby is eager as ever.',
-    'Dobby is ready to fetch, fix or build, sir.',
-    'Master calls, Dobby comes. What is it, sir?',
-    'Hello again, master. Dobby saved you a seat by the fire.',
-    'Dobby can check the jobs, start a ticket, or just talk, sir.',
-    'Dobby straightens up and smiles. Hello, master!',
-    'The lab is quiet, sir. Dobby would love a job.',
-    'Dobby is delighted to see master. What can he do?',
-    'Hello, sir! Dobby is careful with big jobs and quick with small ones.'
-  ];
-  var GREET_RECENT = 'dobby-app-greet-recent';
-  function pickGreeting() {
-    var seen = []; try { seen = JSON.parse(localStorage.getItem(GREET_RECENT) || '[]'); } catch (e) {}
-    var pool = []; for (var i = 0; i < GREET.length; i++) if (seen.indexOf(i) < 0) pool.push(i);
-    var n = pool[Math.floor(Math.random() * pool.length)];
-    seen.push(n); try { localStorage.setItem(GREET_RECENT, JSON.stringify(seen.slice(-15))); } catch (e) {}
-    return GREET[n];
+  function secOf(which, k) { return SECS[which] ? SECS[which].list.filter(function (s) { return s[0] === k; })[0] : null; }
+  var HEALTH = MENU.map(function (m) { return m[0]; }).concat(['group', 'area', 'log', 'do']); // every route that belongs to Workout
+  function link(m, active) { return '<a href="#/' + m[0] + '" class="' + (m[0] === active ? 'on' : '') + '"><span class="i" aria-hidden="true">' + m[1] + '</span>' + m[2] + '</a>'; }
+  // Headings (Meals, Budget, Workout, More apps) only fold open or shut, one at a time; the one holding the page showing now starts open.
+  function menuHtml(active, withDobby) {
+    var pages = MENU.map(function (m) { return link(m, active); }).join('');
+    if (EMB) return '<div class="navlinks"><div class="navhd">Workout</div>' + pages + '</div>';
+    var fold = function (k, name, open, items) {
+      return '<button type="button" class="navsec' + (open ? ' open' : '') + '" data-sec="' + k + '" aria-expanded="' + open + '" aria-controls="nav-' + k + '">' + name + ' <span aria-hidden="true">▾</span></button>' +
+        '<div class="navsub" id="nav-' + k + '"' + (open ? '' : ' hidden') + '>' + items + '</div>';
+    };
+    return '<div class="navlinks">' + (withDobby ? link(DOBBY, active) : '') +
+      Object.keys(SECS).map(function (w) { return fold(w, SECS[w].name, active.split('/')[0] === w, SECS[w].list.map(function (s) { return link([w + '/' + s[0], s[1], s[2]], active); }).join('')); }).join('') +
+      fold('workout', 'Workout', HEALTH.indexOf(active) >= 0, pages) +
+      (ME.more.length ? fold('more', 'More apps', false, ME.more.map(function (n) { return '<span class="soon">' + esc(n) + '<em>Coming soon</em></span>'; }).join('')) : '') + '</div>';
   }
-  var ec = null, openAt = 0, greet = '';
-  function thinking() { var n = Date.now(), k = Object.keys(waiting).filter(function (id) { return n - waiting[id] < 300000; }); return k.length > 0 || pend.length > 0; }
-  // Dobby's room in the castle (castle.js ROOMS) from what he is doing
-  var ROOMS = /^(idle|build|test|read|file|free|wait|house|sleep)$/;
-  function roomFor() {
-    var run = jobs && jobs.running && jobs.running[0];
-    if (jobs && jobs.hold) return 'sleep';
-    if (run && ROOMS.test(run.doing || '')) return run.doing;
-    if (run) return 'build';
-    if (thinking()) return 'read';
-    if (jobs && ((jobs.queue || []).some(function (r) { return r.held; }) || (jobs.misty || []).some(function (t) { return t.out && t.s === 'held'; }))) return 'wait';
-    var h = new Date().getHours();
-    if (h >= 23 || h < 5) return 'sleep';
-    return 'idle';
-  }
-  var elfMode = roomFor;
-
-  // ---------- Scrolls: every job-box ticket; blue seals Drew (left), red Misty (right) ----------
-  var sc = null, sch = null, scrollWait = {}, TELL = 'dobby-tell', tells = {};
-  try { tells = JSON.parse(localStorage.getItem(TELL) || '{}'); } catch (e) {}
-  function saveTells() { var k = Object.keys(tells); if (k.length > 6) k.slice(0, k.length - 6).forEach(function (x) { delete tells[x]; }); localStorage.setItem(TELL, JSON.stringify(tells)); }
-  function scrollView() {
-    var v = { active: null, drew: [], misty: [] }; if (!jobs) return v;
-    var r = (jobs.running || [])[0];
-    if (r && r.id) v.active = { id: r.id, who: r.who === 'misty' ? 'misty' : 'drew', title: r.n, prompt: r.prompt || '' };
-    (jobs.queue || []).forEach(function (q) { if (q.id) v[q.who === 'misty' ? 'misty' : 'drew'].push({ id: q.id, title: q.n }); });
-    return v;
-  }
-  function openScroll(id) {
-    return new Promise(function (ok, no) {
-      send({ t: 'scroll', ticket: id }).then(function (mid) { scrollWait[mid] = ok; setTimeout(function () { if (scrollWait[mid]) { delete scrollWait[mid]; no(new Error('slow')); } }, 45000); }, no);
+  function wireMenu() {
+    $$('#rail .navsec').forEach(function (b) {
+      b.onclick = function (e) {
+        e.stopPropagation(); var was = b.classList.contains('open');
+        $$('#rail .navsec').forEach(function (x) { var o = x === b && !was; x.classList.toggle('open', o); x.setAttribute('aria-expanded', o); $('#nav-' + x.getAttribute('data-sec')).hidden = !o; });
+      };
     });
   }
-  function tellHtml(id) {
-    var l = tells[id] || [];
-    return l.length ? l.map(function (m) { return '<div class="m ' + (m.w === 'me' ? 'me' : 'dob') + '">' + esc(m.x) + '</div>'; }).join('') : '<div class="empty">Dobby reads messages here between his steps, sir.</div>';
+  function renderRail(active) {
+    if (active === 'dobby' || active === 'jobs') {
+      // Dobby chat is the first screen (the jobs pages look the same): only a small three-line button, which opens every section.
+      $('#rail').innerHTML = '<button type="button" class="dmenubtn" id="navBtn" aria-expanded="false" aria-label="Menu"><span></span><span></span><span></span></button>' + menuHtml(active, active === 'jobs');
+      $('#navBtn').onclick = function (e) { e.stopPropagation(); var o = $('#app').classList.toggle('navopen'); this.setAttribute('aria-expanded', o); };
+      wireMenu();
+      return;
+    }
+    var at = active.split('/'), cur = secOf(at[0], at[1]) || MENU.filter(function (m) { return m[0] === active; })[0] || MENU[0];
+    // Phone: one "Menu" button on top opens the tabs and pages as a 3-across grid. Computer: the left rail as before.
+    $('#rail').innerHTML = '<button type="button" class="navbtn" id="navBtn" aria-expanded="false"><span class="i" aria-hidden="true">' + cur[1] + '</span><span class="nt">' + cur[2] + '</span><span class="nm">☰ Menu</span></button>' + menuHtml(active, true);
+    $('#navBtn').onclick = function () { var o = $('#app').classList.toggle('navopen'); this.setAttribute('aria-expanded', o); };
+    wireMenu();
   }
-  function talkToJob(a) {
-    if (!a || !ec) return;
-    if (sch && sch.open()) return;
-    sch = Scrolls.chat({ ec: ec, title: a.title, html: function () { return tellHtml(a.id); }, onClose: function () { sch = null; },
-      onSend: function (t) { buzz(); (tells[a.id] = tells[a.id] || []).push({ w: 'me', x: t }); saveTells(); send({ t: 'tell', ticket: a.id, text: t }).catch(function () {}); } });
+  function setWidth() { var w = +st().settings.listWidth || 20; document.documentElement.style.setProperty('--list', w + 'vw'); }
+
+  // ---------- list column (left, 20%) ----------
+  function setList(html) {
+    var app = $('#app');
+    app.classList.remove('menu');
+    if (html == null) { app.classList.remove('has-list', 'listopen'); $('#list').innerHTML = ''; return; }
+    app.classList.add('has-list');
+    $('#list').innerHTML = '<div class="lhead"><button type="button" id="menuBtn">☰ Menu</button><button type="button" id="listBtn" class="listbtn" aria-expanded="false"></button><input id="lfind" type="search" placeholder="Find" aria-label="Find in list"></div><div class="lbody">' + html + '</div>';
+    $('#menuBtn').onclick = function () { app.classList.toggle('menu'); };
+    // Phone: the list folds under one button; open when nothing is picked yet, shut once a move is showing.
+    var picked = $('#list a.on'), n = $$('#list a[data-n]').length;
+    $('#listBtn').innerHTML = '<span class="lt">' + (picked ? esc(picked.firstChild.textContent) : 'Pick from the list') + '</span><span class="lc">' + n + ' ▾</span>';
+    app.classList.toggle('listopen', !picked);
+    $('#listBtn').setAttribute('aria-expanded', !picked);
+    $('#listBtn').onclick = function () { var o = app.classList.toggle('listopen'); this.setAttribute('aria-expanded', o); };
+    $('#list .lbody').onclick = function (e) { if (e.target.closest('a')) app.classList.remove('listopen'); };
+    $('#lfind').oninput = function () {
+      var q = this.value.trim().toLowerCase();
+      $$('#list a[data-n]').forEach(function (a) { a.style.display = !q || a.getAttribute('data-n').indexOf(q) >= 0 ? '' : 'none'; });
+      $$('#list .lletter').forEach(function (h) { h.style.display = q ? 'none' : ''; });
+    };
+    var on = $('#list a.on'); if (on) on.scrollIntoView({ block: 'nearest' });
   }
-  function ticketCard(c, i) {
-    return '<div class="elc-card"><b>' + esc(c.ticket.title) + '</b><div class="small">' + esc(c.ticket.kind || 'other') + ' · ' + esc(c.ticket.size || 'medium') + '</div><div class="small">' + esc(c.ticket.body) + '</div>' +
-      (c.made ? '<div class="elc-note">In the job box.</div>' : '<button data-mk="' + i + '">Make ticket</button><button class="sec" data-ed="' + i + '">Edit</button>') + '</div>';
-  }
-  function talk() {
-    openAt = chat.length; greet = pickGreeting();
-    dropTalk();
-    ec = ElfChat.mount($('#main'), { scene: window.CastleLab, placeholder: 'Talk to Dobby', enterSends: true, mode: roomFor(), onSend: sendChat, history: historyHtml });
-    ec.root.addEventListener('click', onCards);
-    sc = Scrolls.mount(ec.scene, { me: 'drew', onOpen: openScroll, onActive: talkToJob, onNew: function () { location.hash = '#/new'; },
-      onReorder: function (ids) { buzz(); send({ t: 'order', ids: ids }).then(function () { toast('Dobby will work them in that order, sir.'); }, function () {}); } });
-    drawLog(true);
-  }
-  function dropTalk() { if (sch) { sch.close(); sch = null; } if (sc) { sc.destroy(); sc = null; } if (ec) { ec.destroy(); ec = null; } }
-  function sendChat(t) {
-    buzz();
-    // the line shows at once; it is saved when the relay takes it, or goes back in the box if it can't be sent
-    var p = { x: t }; pend.push(p); drawLog();
-    send({ t: 'chat', text: t }).then(function (id) { pend.splice(pend.indexOf(p), 1); chat.push({ w: 'me', x: t, id: id }); waiting[id] = Date.now(); saveChat(); drawLog(); },
-      function () { pend.splice(pend.indexOf(p), 1); drawLog(); if (ec && !ec.textarea.value) ec.textarea.value = t; });
-  }
-  function onCards(e) {
-    var mk = e.target.closest('[data-mk]'), ed = e.target.closest('[data-ed]');
-    if (mk) { var c = chat[+mk.getAttribute('data-mk')]; mk.disabled = true; send({ t: 'new', title: c.ticket.title, body: c.ticket.body, kind: c.ticket.kind, size: c.ticket.size, visible: true }).then(function () { c.made = 1; saveChat(); drawLog(); }, function () { mk.disabled = false; }); }
-    if (ed) { var c2 = chat[+ed.getAttribute('data-ed')]; draft = c2.ticket; location.hash = '#/new'; }
-  }
-  function historyHtml() {
-    if (!chat.length) return '<div class="empty">Nothing yet, sir.</div>';
-    return chat.map(function (c, i) {
-      return '<div class="m ' + (c.w === 'me' ? 'me' : 'dob') + '">' + esc(c.x) + '</div>' + (c.ticket ? ticketCard(c, i) : '');
-    }).join('');
-  }
-  function drawLog(first) {
-    if (!ec || !ec.alive()) return;
-    ec.setMode(roomFor());
-    if (sc) sc.update(scrollView());
-    if (sch) sch.refresh();
-    var lastMe = null, lastDob = -1;
-    for (var i = openAt; i < chat.length; i++) { if (chat[i].w === 'me') lastMe = chat[i].x; else lastDob = i; }
-    if (pend.length) lastMe = pend[pend.length - 1].x;
-    ec.last(lastMe);
-    var html, key;
-    if (thinking()) { html = '<span class="elc-dots" aria-label="Dobby is thinking"><i></i><i></i><i></i></span>'; key = 'wait'; }
-    else if (lastDob >= 0) { var c = chat[lastDob]; html = esc(c.x) + (c.ticket ? ticketCard(c, lastDob) : ''); key = lastDob + ':' + (c.made ? 1 : 0); }
-    else { html = esc(greet); key = 'greet'; }
-    if (key !== drawLog.key || first) { var quiet = !first && drawLog.key && drawLog.key.split(':')[0] === key.split(':')[0]; drawLog.key = key; ec.bubble(html, { quiet: quiet }); }
-    ec.refreshHistory();
+  function listItems(items, base, active, opts) {
+    opts = opts || {};
+    var out = '', last = '';
+    items.forEach(function (e) {
+      var L = e.name[0].toUpperCase();
+      if (opts.letters !== false && L !== last) { out += '<div class="lletter">' + esc(L) + '</div>'; last = L; }
+      out += '<a href="#/' + base + '/' + e.id + '" data-n="' + esc(e.name.toLowerCase()) + '" class="' + (e.id === active ? 'on' : '') + '">' + esc(e.name) + (opts.note ? '<small>' + esc(opts.note(e)) + '</small>' : '') + '</a>';
+    });
+    return out || '<div class="empty small">None yet.</div>';
   }
 
-  // ---------- Jobs screen (ticket job-20261224-2209): Needs you / All tabs, cards that answer a stopped ticket, plain words only ----------
-  // #/jobs/<id> (every ntfy ping) and #/answer/<id>/<ship|change|look> (ping buttons) open it scrolled to that ticket's card.
-  var J = { tab: '', focus: '', pre: '', pin: '', doneOpen: false, sent: {}, change: {}, flash: '' };
-  var HOLD = { 'paused-5h': 'Paused: 5-hour limit', 'paused-weekly': 'Paused: weekly cap', 'spend-limit': 'Paused: spend limit', limit: 'Paused: usage limit' };
-  function plain(s) {   // last-line cleanup in case an old listener sends raw notes
-    var t = String(s || '').replace(/^JOBBOX:\s*[\w-]+\s*\|\s*/i, '').replace(/\[[^\]]*\]/g, ' ').replace(/\b(dobby|wk-mh|sw)-\d+\b/gi, ' ').replace(/\b(?=[a-f]*\d)[0-9a-f]{7,40}\b/g, ' ')
-      .replace(/,?\s*\bsir\b/gi, '').replace(/\bmaster's\b/gi, 'your').replace(/\bmaster\b/gi, 'you').replace(/!+/g, '.').replace(/\s+([.,])/g, '$1').replace(/\s+/g, ' ').trim();
-    return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
+  // ---------- exercise page (right side) ----------
+  function logsFor(id) { return st().logs.filter(function (l) { return l.ex === id; }).sort(function (a, b) { return E.toDay(a.date) - E.toDay(b.date) || (a.t || 0) - (b.t || 0); }); }
+  function planItem(id) { var w = st().plan.workouts; for (var i = 0; i < w.length; i++) for (var j = 0; j < w[i].items.length; j++) if (w[i].items[j].ex === id) return w[i].items[j]; return null; }
+  function ctxFor(ex, sets, when) {
+    var pi = planItem(ex.id);
+    return { eq: st().eq, units: units(), profile: st().profile, today: when || today(), sets: sets || (pi && pi.sets) || (ex.kind === 'stretch' ? 2 : 3), range: (pi && pi.range) || ex.reps };
   }
-  function clock(ms) { var d = new Date(ms); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
-  function needsList() { return ((jobs && jobs.stopped) || []).filter(function (r) { return r.ask; }); }
-  function waitingOnYou(r) { var s = J.sent[r.id] || r.said; return r.ask && s !== 'sent' && s !== 'later'; }
-  function shot(id) { return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz='; }
-  function needCard(r) {
-    var s = J.sent[r.id] || r.said, ch = J.change[r.id], rv = r.ask === 'review', id = esc(r.id);
-    var h = '<article class="jc need' + (J.flash === r.id ? ' flash' : '') + '" id="c-' + id + '" data-id="' + id + '"><h3>' + esc(r.n) + '</h3>' +
-      '<p class="ln">' + esc(plain(r.line || r.why) || 'Needs your answer.') + '</p>';
-    if (r.shots && r.shots.length) h += '<div class="shots">' + r.shots.map(function (x, i) { return '<button type="button" class="th" data-shot="' + esc(x) + '" aria-label="Screenshot ' + (i + 1) + '"><img alt="" loading="lazy" referrerpolicy="no-referrer" src="' + shot(x) + 'w480"><span>Screenshot</span></button>'; }).join('') + '</div>';
-    if (s === 'sent') return h + '<p class="sent">Sent to Dobby</p></article>';
-    if (ch != null) return h + '<textarea class="f chg" data-chg="' + id + '" placeholder="What to change">' + esc(ch) + '</textarea><div class="acts"><button class="pri" data-go="change" data-t="' + id + '">Send</button><button class="sec" data-x="' + id + '">Cancel</button></div></article>';
-    return h + (s === 'later' ? '<p class="park">Not now</p>' : '') + '<div class="acts">' +
-      (rv ? '<button class="pri' + (J.pre === 'ship' && J.focus === r.id ? ' hint' : '') + '" data-go="ship" data-t="' + id + '">Ship it</button><button class="sec" data-chgo="' + id + '">Change it</button>'
-        : '<button class="pri" data-go="yes" data-t="' + id + '">Yes</button>' + (s === 'later' ? '<button class="sec" data-chgo="' + id + '">Change it</button>' : '<button class="sec" data-go="later" data-t="' + id + '">Not now</button>')) + '</div></article>';
+  function rec(ex, sets, when) { return E.next(ex, logsFor(ex.id), ctxFor(ex, sets, when)); }
+  function addDays(iso, n) { var t = new Date(E.toDay(iso)); t.setDate(t.getDate() + n); return E.isoDay(t.getTime()); }
+  function nextDate(d) { var td = today(), k = (d - new Date(E.toDay(td)).getDay() + 7) % 7; return addDays(td, k || 7); }
+  // The day she will next do routine d: today if it is today's routine and not logged yet.
+  function whenFor(d) { var td = today(); return d === new Date().getDay() && dayDone(d, td).n < dayItems(d).length ? td : nextDate(d); }
+  function nextFor(id) { var best = null; ORDER.forEach(function (d) { if (routine(d).items.some(function (it) { return it.ex === id; })) { var n = nextDate(d); if (!best || n < best) best = n; } }); return best || addDays(today(), 2); }
+  function skipped(iso) { return (st().skips || []).some(function (x) { return x.date === iso; }); }
+  // ---------- day routines ----------
+  function routine(d) { return st().plan.workouts[d]; }
+  function dayTitle(d) { var r = routine(d); return FULL[d] + (r && r.label ? ' · ' + r.label : ''); }
+  // A log counts for the day it was meant for (a missed day made up later counts for the missed day).
+  function loggedOn(id, date) { return st().logs.some(function (l) { return l.ex === id && (l.lateFor || l.date) === date; }); }
+  function lateOn(date) { return st().logs.some(function (l) { return l.lateFor === date; }); }
+  function dayItems(d) { return routine(d).items.filter(function (it) { return BY[it.ex]; }); }
+  function dayDone(d, date) { var its = dayItems(d); return { n: its.filter(function (it) { return loggedOn(it.ex, date); }).length, of: its.length }; }
+  function dayList(ds) { ds = ds.slice().sort(function (a, b) { return ORDER.indexOf(a) - ORDER.indexOf(b); }).map(function (d) { return FULL[d]; }); return ds.length > 1 ? ds.slice(0, -1).join(', ') + ' and ' + ds[ds.length - 1] : ds[0] || ''; }
+  // Short "what to do" line: sets x reps at weight.
+  function presc(ex, r) {
+    var lo = r.range ? r.range[0] : 8, hi = r.range ? r.range[1] : 12, each = ex.equip === 'dumbbell' ? ' each hand' : '';
+    if (r.mode === 'hold') return 'Hold ' + r.target[0] + '–' + r.target[1] + (ex.holdUnit === 'rounds' ? ' slow rounds' : ' seconds') + (ex.sides ? ', each side' : '');
+    if (r.mode === 'test') return 'Strength test: 1 set, as many good reps as you can at ' + E.fmt(r.weight, units()) + each;
+    var unit = r.load === 'time' ? ' seconds' : ' reps';
+    var reps = r.mode === 'start' || r.mode === 'work' || r.target == null ? lo + '–' + hi + unit : r.target + unit;
+    var w = '';
+    if (r.load === 'weight' && r.weight != null) w = ' at ' + E.fmt(r.weight, units()) + each;
+    else if (r.load === 'band') { var bands = st().eq.bands.length ? st().eq.bands : ['Light', 'Medium', 'Heavy']; w = ', ' + (bands[r.weight || 0] || 'band') + ' band'; }
+    return r.sets + ' sets × ' + reps + w;
   }
-  function runCard(r) {
-    var at = Date.parse(r.since || ''), who = r.who === 'misty' ? '<span class="tag m">Misty</span>' : '';
-    return '<article class="jc run" id="c-' + esc(r.id) + '"><h3>' + esc(r.n) + who + '</h3><p class="ln">' + esc(r.line || 'Working on it') + (at ? ' · since ' + clock(at) : '') + '</p><div class="prog" role="progressbar" aria-label="Working"><i></i></div>' +
-      '<div class="acts"><button class="sec" data-tell="' + esc(r.id) + '">Message</button></div></article>';
+  function badges(r) {
+    var words = { weight: 'weight', reps: 'reps', sets: 'sets' };
+    return E.changes(r).map(function (c) { return '<span class="chg' + (c.dir === 'down' ? ' down' : '') + '">' + (c.dir === 'up' ? '▲ ' : '▼ ') + words[c.what] + '</span>'; }).join('');
   }
-  function jobsPage() {
-    var m = $('#main');
-    if (!jobs) {
-      if (jobsAsked && Date.now() - jobsAsked > 20000) { m.innerHTML = '<div class="jobs"><div class="card">The Lenovo has not sent the job list yet. It may be asleep or out of messages for today.<div class="acts"><button class="sec" id="jr">Ask again</button></div></div></div>'; $('#jr').onclick = function () { buzz(); askJobs(true).catch(function () {}); route(true); }; return; }
-      m.innerHTML = '<div class="jobs"><div class="sk"></div><div class="sk s"></div><div class="sk"></div></div>';
-      clearTimeout(jobsPage.k); jobsPage.k = setTimeout(function () { if (!jobs && page === 'jobs') route(true); }, 21000); return;
-    }
-    var needs = needsList(), open = needs.filter(waitingOnYou), stray = J.pin && !J.sent[J.pin] && !((jobs.stopped || []).concat(jobs.done || [], jobs.running || [], jobs.queue || [])).some(function (r) { return r.id === J.pin; });
-    if (stray) open = [{ id: J.pin, n: 'This job', line: 'Not in the latest list. Your answer still goes to the Lenovo.', ask: 'review', shots: [] }].concat(open);
-    var tab = J.tab || (open.length ? 'needs' : 'all');
-    if (J.focus && !J.tab) tab = open.some(function (r) { return r.id === J.focus; }) ? 'needs' : 'all';
-    var shown = needs.filter(function (r) { return waitingOnYou(r) || J.sent[r.id]; });   // answered this visit: keep the card, it says "Sent to Dobby"
-    if (stray) shown = open.slice(0, 1).concat(shown);
-    var t0 = new Date(); t0.setHours(0, 0, 0, 0);
-    var today = (jobs.done || []).filter(function (r) { return !r.at || r.at >= t0.getTime(); }), fails = (jobs.stopped || []).filter(function (r) { return !r.ask; });
-    if (J.focus && today.some(function (r) { return r.id === J.focus; })) J.doneOpen = true;
-    var h = '<div class="jobs"><div class="tabs" role="tablist"><button role="tab" data-tab="needs" aria-selected="' + (tab === 'needs') + '">Needs you' + (open.length ? ' <b>' + open.length + '</b>' : '') + '</button><button role="tab" data-tab="all" aria-selected="' + (tab === 'all') + '">All</button></div>';
-    if (jobs.hold) h += '<div class="note warn">' + esc(HOLD[jobs.hold] || 'Paused') + '</div>';
-    if (jobs.stale) h += '<div class="note">Drive is busy. Showing the last list.</div>';
-    if (tab === 'needs') h += shown.length ? shown.map(needCard).join('') : '<div class="none">Nothing needs you.</div>';
-    else {
-      var all = stray ? open.slice(0, 1).concat(needs) : needs;
-      if (all.length) h += '<h2>Needs you</h2>' + all.map(needCard).join('');
-      h += '<h2>Running</h2>' + ((jobs.running || []).length ? jobs.running.map(runCard).join('') : '<div class="none">Nothing running.</div>');
-      h += '<h2>Up next</h2>' + ((jobs.queue || []).length ? '<div class="list">' + jobs.queue.map(function (r) { return '<div class="li" id="c-' + esc(r.id) + '"><span>' + esc(r.n) + '</span>' + (r.who === 'misty' ? '<span class="tag m">Misty</span>' : '') + (r.held ? '<span class="tag h">Held</span>' : '') + (r.ord ? '<span class="tag h">Needs order</span>' : '') + '</div>'; }).join('') + '</div>' : '<div class="none">Nothing waiting.</div>');
-      if (fails.length) h += '<h2>Stopped</h2><div class="list">' + fails.map(function (r) { return '<div class="li col" id="c-' + esc(r.id) + '"><span>' + esc(r.n) + '</span><small>' + esc(plain(r.line || r.why)) + '</small></div>'; }).join('') + '</div>';
-      h += '<button type="button" class="fold" id="dt" aria-expanded="' + J.doneOpen + '"><span>Done today</span><b>' + today.length + '</b><i aria-hidden="true"></i></button>';
-      if (J.doneOpen) h += today.length ? '<div class="list">' + today.map(function (r) { return '<div class="li col' + (J.flash === r.id ? ' flash' : '') + '" id="c-' + esc(r.id) + '"><span>' + esc(r.n) + '</span>' + (r.line ? '<small>' + esc(plain(r.line)) + '</small>' : '') + '</div>'; }).join('') + '</div>' : '<div class="none">None yet.</div>';
-    }
-    h += '<p class="upd">Updated ' + clock(jobs.at) + ' <button id="rf" class="sec">Refresh</button></p></div>';
-    m.innerHTML = h;
-    if (J.focus) {
-      var f = document.getElementById('c-' + J.focus);
-      if (f) { J.flash = J.focus; f.classList.add('flash'); setTimeout(function () { f.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }, 30); }
-      J.focus = ''; setTimeout(function () { J.flash = ''; J.pre = ''; }, 2200);
-    }
+  function sideName(x) { return x === 'L' ? 'left' : 'right'; }
+  function sideTip(ex) {
+    if (!isUni(ex)) return '';
+    var n = E.sideNote(logsFor(ex.id), ex.load);
+    if (!n) return 'Log each side. Next time follows your weaker side, so it can catch up.';
+    if (n.even) return 'Your sides were close last time. Keep them even: do the same on each side.';
+    var w = sideName(n.weak), o = sideName(n.weak === 'L' ? 'R' : 'L');
+    var unit = ex.load === 'time' ? ' seconds' : ' reps', wn = n.weak === 'L' ? n.L : n.R, on = n.weak === 'L' ? n.R : n.L;
+    var what = n.band ? 'used a lighter band' : n.by === 'reps' ? 'did ' + wn + unit + ' in all to your ' + o + '\'s ' + on + ' (about ' + n.pct + '% less)' : 'was about ' + n.pct + '% weaker (counting weight and reps)';
+    var t = 'Last time your ' + w + ' side ' + what + '. Start each set with your ' + w + ', and stop your ' + o + ' at the same number so your ' + w + ' can catch up.';
+    if (n.streak >= 3) t += ' Your ' + w + ' has been behind ' + n.streak + ' times in a row. If the gap doesn\'t close over the next few weeks, or it hurts, have it checked.';
+    return t;
   }
-  function answer(id, say, text, b) {
-    if (b) b.disabled = true; buzz();
-    send({ t: 'answer', ticket: id, say: say, text: text || '' }).then(function () { J.sent[id] = say === 'later' ? 'later' : 'sent'; delete J.change[id]; jobsPage(); }, function () { if (b) b.disabled = false; });
+  function sideTipHtml(ex) { if (!isUni(ex)) return ''; var n = E.sideNote(logsFor(ex.id), ex.load); return '<div class="' + (n && !n.even ? 'tip down' : 'muted small') + ' sidetip">' + esc(sideTip(ex)) + '</div>'; }
+  function weakFirst(ex) { var n = isUni(ex) && E.sideNote(logsFor(ex.id), ex.load); return n && !n.even && n.weak === 'R' ? ['R', 'L'] : ['L', 'R']; }
+  function setsText(ex, list) { return list.map(function (x) { return (ex.load === 'weight' ? E.fmt(x.w, '') + '×' : ex.load === 'band' ? bandName(x.w) + ' ×' : '') + x.r; }).join(', '); }
+  function logText(ex, l) { return l.sides ? 'Left ' + setsText(ex, l.sides.L || []) + ' · Right ' + setsText(ex, l.sides.R || []) : setsText(ex, l.sets); }
+  function lastLine(ex, r) {
+    var p = r.prev; if (!p || !p.reps || !p.reps.length) return '';
+    var w = r.load === 'weight' && p.weight != null ? ' at ' + E.fmt(p.weight, units()) : '';
+    return 'Last time' + (isUni(ex) ? ' (weaker side)' : '') + ': ' + p.sets + ' sets (' + p.reps.join(', ') + (r.load === 'time' ? ' seconds' : ' reps') + ')' + w;
   }
-  $('#main').addEventListener('click', function (e) {
-    if (page !== 'jobs') return;
-    var b = e.target.closest('button'); if (!b) return;
-    var d = b.dataset;
-    if (d.tab) { buzz(); J.tab = d.tab; jobsPage(); return; }
-    if (b.id === 'dt') { buzz(); J.doneOpen = !J.doneOpen; jobsPage(); return; }
-    if (b.id === 'rf') { b.disabled = true; buzz(); askJobs(true).then(function () { setTimeout(function () { b.disabled = false; }, 1500); }, function () { b.disabled = false; }); return; }
-    if (d.shot) { buzz(); viewShot(d.shot); return; }
-    if (d.chgo) { buzz(); J.change[d.chgo] = ''; jobsPage(); var ta = document.querySelector('[data-chg="' + d.chgo + '"]'); if (ta) ta.focus(); return; }
-    if (d.x) { delete J.change[d.x]; jobsPage(); return; }
-    if (d.tell) { var r = (jobs.running || []).filter(function (x) { return x.id === d.tell; })[0]; location.hash = '#/talk'; setTimeout(function () { if (r) talkToJob({ id: r.id, title: r.n }); }, 400); return; }
-    if (d.go) {
-      if (d.go === 'change') { var tx = (J.change[d.t] || '').trim(); if (!tx) return toast('Say what to change.'); return answer(d.t, 'change', tx, b); }
-      answer(d.t, d.go, '', b);
-    }
-  });
-  $('#main').addEventListener('input', function (e) { if (e.target.dataset && e.target.dataset.chg) J.change[e.target.dataset.chg] = e.target.value; });
-  $('#main').addEventListener('error', function (e) {   // a thumbnail Drive won't serve: plain Screenshot button stays
-    if (e.target.tagName === 'IMG' && e.target.closest('.th')) e.target.closest('.th').classList.add('noimg');
-  }, true);
-  function viewShot(id) {
-    var v = document.createElement('div'); v.className = 'lbox'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-label', 'Screenshot');
-    v.innerHTML = '<img alt="Screenshot" referrerpolicy="no-referrer" src="' + shot(id) + 'w2000"><div class="acts"><a class="sec btn" target="_blank" rel="noopener" href="https://drive.google.com/file/d/' + esc(id) + '/view">Open in Drive</a><button class="pri" type="button">Close</button></div>';
-    v.onclick = function (e) { if (e.target === v || e.target.closest('button')) v.remove(); };
-    document.body.appendChild(v);
+  function tipClass(r) { return r.mode === 'up' ? 'tip up' : (r.mode === 'down' || r.mode === 'back') ? 'tip down' : 'tip'; }
+  function equipLine(ex) {
+    var k = ex.kind === 'stretch' ? 'Stretch' : 'Strength';
+    var what = ex.load === 'time' ? 'timed hold' : ex.load === 'reps' ? 'reps' : ex.load === 'band' ? 'band' : ex.load === 'hold' ? 'hold' : 'weight';
+    return k + ' · ' + (EQUIP[ex.equip] || ex.equip) + ' · ' + what + (ex.level === 'advanced' ? ' · advanced' : '');
+  }
+  function exerciseHTML(ex) {
+    var chips = ex.primary.map(function (g) { return '<a class="chip p" href="#/group/' + g + '">' + esc(gname(g)) + '</a>'; }).join('') +
+      ex.secondary.map(function (g) { return '<a class="chip" href="#/group/' + g + '">' + esc(gname(g)) + '</a>'; }).join('');
+    var has = logsFor(ex.id).length, r = rec(ex, null, has && logsFor(ex.id).slice(-1)[0].date === today() ? nextFor(ex.id) : today());
+    var pics = '';
+    if (ex.img) pics = '<div class="panels"><figure class="panel"><span class="badge">1</span><img data-img="' + ex.img[0] + '" alt="Start position"><figcaption>Start here.</figcaption></figure><figure class="panel"><span class="badge">2</span><img data-img="' + ex.img[1] + '" alt="Squeeze position"><figcaption>Squeeze here, then return slowly.</figcaption></figure></div>';
+    else if (ex.fig) pics = '<div id="figpanels"></div>';
+    var steps = (ex.steps || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('');
+    var tips = (ex.tips || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('');
+    var logBtn = ex.kind === 'stretch' ? '' : '<a class="btn sec" href="#/log/' + ex.id + '">' + 'Log it now' + '</a>';
+    return '<h1>' + esc(ex.name) + '</h1><div class="muted small">' + esc(equipLine(ex)) + (ex.sides ? ' · each side' : '') + '</div>' +
+      '<div class="chips">' + chips + '</div>' +
+      (ex.primer ? '<p>' + esc(ex.primer) + '</p>' : '') +
+      pics + (pics ? '<button type="button" class="btn sec sm play" id="playBtn">▶ Play the motion</button><div id="animBox" hidden></div>' : '') +
+      '<div class="row" style="margin:10px 0"><button type="button" class="btn" id="addPlan">＋ Add to my plan</button>' + logBtn + '</div>' +
+      ((has || ex.kind === 'stretch') ? '<div class="presc">Next time: ' + esc(presc(ex, r)) + badges(r) + '</div><div class="' + tipClass(r) + '">' + esc(r.msg) + '</div>' + (has ? sideTipHtml(ex) : '') : '') +
+      '<h2>How to do it</h2><ol class="steps">' + steps + '</ol>' + (tips ? '<h3>Tips</h3><ul>' + tips + '</ul>' : '') +
+      '<p class="safety">Stop if it hurts, and check your form. Move slowly and keep control.</p>' +
+      '<p class="credit">' + (ex.src === 'ek' ? 'Pictures and steps: Everkinetic open exercise data (everkinetic.com), CC BY-SA 4.0. Pictures resized for this app.' : 'Drawings and steps made for this app.') + '</p>';
+  }
+  function mountExercise(ex) {
+    if (ex.fig) Figure.renderPanels($('#figpanels'), ex.fig);
+    var stop = null;
+    var pb = $('#playBtn');
+    if (pb) pb.onclick = function () {
+      var box = $('#animBox');
+      if (stop) { stop(); stop = null; box.hidden = true; pb.textContent = '▶ Play the motion'; return; }
+      box.hidden = false; box.className = 'anim'; pb.textContent = '■ Stop';
+      if (ex.fig) stop = Figure.animate(box, ex.fig);
+      else {
+        var i = 0, h = null, off = false; box.innerHTML = '<img alt="">';
+        var im = box.firstChild;
+        Promise.all([Img.url(ex.img[0]), Img.url(ex.img[1])]).then(function (u) { if (off) return; im.src = u[0]; h = setInterval(function () { i = 1 - i; im.src = u[i]; }, 1000); });
+        stop = function () { off = true; clearInterval(h); };
+      }
+    };
+    onLeave(function () { if (stop) stop(); });
+    var ap = $('#addPlan'); if (ap) ap.onclick = function () { addToPlanSheet([ex.id]); };
   }
 
-  // ---------- New ticket ----------
-  var draft = null;
-  function newPage() {
-    var d = draft || {}; draft = null;
-    $('#main').innerHTML = '<label>Title<input id="nt" maxlength="60" value="' + esc(d.title || '') + '"></label><label>Task<textarea class="f" id="nb">' + esc(d.body || '') + '</textarea></label>' +
-      '<div class="two"><div><label>Kind<select id="nk"><option>other</option><option' + (d.kind === 'efficiency' ? ' selected' : '') + '>efficiency</option></select></label></div>' +
-      '<div><label>Size<select id="ns"><option>small</option><option' + (d.size !== 'small' && d.size !== 'large' ? ' selected' : '') + '>medium</option><option' + (d.size === 'large' ? ' selected' : '') + '>large</option></select></label></div></div>' +
-      '<div class="chk"><label><input type="checkbox" id="np"> Top</label><label><input type="checkbox" id="nv" checked> Visible</label></div><button class="go" id="nsend">Send</button>';
-    $('#nsend').onclick = function () {
-      var o = { t: 'new', title: $('#nt').value.trim(), body: $('#nb').value.trim(), kind: $('#nk').value, size: $('#ns').value, top: $('#np').checked, visible: $('#nv').checked };
-      if (!o.title || !o.body) return toast('Title and task, sir.');
-      var b = this; b.disabled = true; buzz(); send(o).then(function () { toast('Sent to Dobby.'); }, function () { b.disabled = false; });
+  // ---------- add-to-plan sheet ----------
+  function openSheet(html, bind) {
+    var sh = $('#sheet'); sh.innerHTML = '<div role="dialog" aria-modal="true">' + html + '</div>'; sh.hidden = false;
+    sh.onclick = function (e) { if (e.target === sh) closeSheet(); };
+    bind(sh);
+  }
+  function closeSheet() { var sh = $('#sheet'); sh.hidden = true; sh.innerHTML = ''; }
+  function addToPlanSheet(ids) {
+    var s = st(), pick = (s.settings.lastDays && s.settings.lastDays.length ? s.settings.lastDays : [new Date().getDay()]).slice();
+    function chips() { return ORDER.map(function (d) { return '<button type="button" class="chip day' + (pick.indexOf(d) >= 0 ? ' on' : '') + '" data-d="' + d + '">' + DAYS[d] + ' <span class="small">(' + dayItems(d).length + ')</span></button>'; }).join(''); }
+    openSheet('<h2 style="margin-top:0">Add ' + (ids.length > 1 ? ids.length + ' moves' : esc(BY[ids[0]].name)) + ' to which days?</h2><p class="muted small">Pick every day you want to do ' + (ids.length > 1 ? 'them' : 'it') + '. Each day keeps its own routine.</p>' +
+      '<div class="chips" id="dpick">' + chips() + '</div>' +
+      '<div class="row" style="margin-top:10px"><button class="btn" id="okAdd">Add</button><button class="btn sec" id="noAdd">Cancel</button></div>', function (sh) {
+      $('#noAdd', sh).onclick = closeSheet;
+      $('#dpick', sh).onclick = function (e) { var b = e.target.closest('button[data-d]'); if (!b) return; var d = +b.getAttribute('data-d'), k = pick.indexOf(d); if (k >= 0) pick.splice(k, 1); else pick.push(d); $('#dpick', sh).innerHTML = chips(); };
+      $('#okAdd', sh).onclick = function () {
+        if (!pick.length) { toast('Pick at least one day.'); return; }
+        var added = 0;
+        pick.forEach(function (d) { var w = routine(d); ids.forEach(function (id) { if (!w.items.some(function (it) { return it.ex === id; })) { w.items.push({ ex: id, sets: BY[id].kind === 'stretch' ? 2 : 3 }); added++; } }); });
+        s.settings.lastDays = pick.slice();
+        if (!s.plan.start) s.plan.start = today();
+        S.save(); closeSheet(); toast(added ? 'Added to ' + dayList(pick) + '.' : 'Already on ' + dayList(pick) + '.');
+      };
+    });
+  }
+
+  // ---------- views ----------
+  var V = {};
+  function listPage(title, items, base, id, intro) {
+    setList(listItems(items, base, id));
+    var ex = id && BY[id];
+    if (ex) { $('#main').innerHTML = exerciseHTML(ex); mountExercise(ex); }
+    else $('#main').innerHTML = '<h1>' + title + '</h1>' + (intro || '') + '<p class="muted">' + items.length + ' in the list. Pick one from the list to see how to do it.</p>';
+  }
+  V.workouts = function (id) { listPage('Workouts A–Z', WORKOUTS, 'workouts', id, '<p>Strength moves for every part of the body, in alphabetical order.</p>'); };
+  V.stretches = function (id) { listPage('Stretches A–Z', STRETCHES, 'stretches', id, '<p>Gentle stretches, in alphabetical order. Ease in, breathe, and never bounce.</p>'); };
+
+  function forGroup(g) {
+    var gs = [g].concat((G[g] && G[g].related) || []);
+    var w = WORKOUTS.filter(function (e) { return e.primary.some(function (x) { return gs.indexOf(x) >= 0; }) || e.secondary.indexOf(g) >= 0; });
+    var s = STRETCHES.filter(function (e) { return e.primary.some(function (x) { return gs.indexOf(x) >= 0; }) || e.secondary.indexOf(g) >= 0; });
+    return { w: w, s: s };
+  }
+  V.group = function (g, id) {
+    if (!G[g]) return go('body');
+    var f = forGroup(g);
+    setList('<div class="lsec">Workouts</div>' + listItems(f.w, 'group/' + g, id, { letters: false }) + '<div class="lsec">Stretches</div>' + listItems(f.s, 'group/' + g, id, { letters: false }));
+    var ex = id && BY[id];
+    if (ex) { $('#main').innerHTML = '<a class="small" href="#/group/' + g + '">‹ ' + esc(G[g].name) + '</a>' + exerciseHTML(ex); mountExercise(ex); return; }
+    var gg = G[g];
+    $('#main').innerHTML = '<a class="small" href="#/body">‹ Body</a><h1>' + esc(gg.name) + '</h1><div class="muted small">' + (gg.type === 'tendon' ? 'Tendon' : gg.type === 'connective' ? 'Connective tissue' : 'Muscle') + '</div><p>' + esc(gg.desc) + '</p>' +
+      (gg.related ? '<p class="muted small">The list also includes moves for ' + gg.related.map(gname).join(', ') + ', which work this area.</p>' : '') +
+      '<p class="muted">' + f.w.length + ' workouts and ' + f.s.length + ' stretches. Pick one from the list.</p>';
+  };
+
+  // Quick select: a well-rounded set for a general area.
+  function owned(equip) {
+    var q = st().eq;
+    if (equip === 'body') return true;
+    if (equip === 'dumbbell') return (q.dumbbells || []).length > 0;
+    if (equip === 'barbell') return !!(q.barbell && q.barbell.bar);
+    if (equip === 'machine' || equip === 'cable') return !!q[equip];
+    if (equip === 'band') return (q.bands || []).length > 0;
+    if (equip === 'plate') return (q.plates || []).length > 0;
+    return false;
+  }
+  function areaFit(a, e) { return !a.zone || e.primary.indexOf('abs') < 0 || !e.zone || e.zone === a.zone; }
+  function areaPicks(a) {
+    var used = {}, picks = [];
+    function score(e, g) { return (e.primary.indexOf(g) >= 0 ? 4 : 0) + (owned(e.equip) ? 3 : 0) + (e.level !== 'advanced' ? 1 : 0) + (e.src === 'own' ? 1 : 0) + (a.zone && e.zone === a.zone ? 2 : 0) - (/circle|rotation|roll/i.test(e.name) ? 2 : 0) - (/stability ball|exercise ball|smith/i.test(e.name) ? 1 : 0) - 3 * e.primary.filter(function (x) { return a.groups.indexOf(x) < 0; }).length; }
+    a.groups.forEach(function (g, gi) {
+      var n = gi === 0 ? 3 : (a.groups.length > 3 ? 1 : 2);
+      var c = WORKOUTS.filter(function (e) { return !used[e.id] && e.primary.indexOf(g) >= 0 && areaFit(a, e); })
+        .sort(function (x, y) { return score(y, g) - score(x, g) || byName(x, y); }).slice(0, n);
+      c.forEach(function (e) { used[e.id] = 1; picks.push(e); });
+    });
+    var sts = STRETCHES.filter(function (e) { return e.primary.some(function (g) { return a.groups.indexOf(g) >= 0; }); }).slice(0, 3);
+    if (!sts.length) sts = STRETCHES.filter(function (e) { return e.secondary.some(function (g) { return a.groups.indexOf(g) >= 0; }); }).slice(0, 2);
+    return { w: picks, s: sts };
+  }
+  V.area = function (aid, id) {
+    var a = AREAS.filter(function (x) { return x.id === aid; })[0]; if (!a) return go('quick');
+    var p = areaPicks(a);
+    var more = WORKOUTS.filter(function (e) { return p.w.indexOf(e) < 0 && e.primary.some(function (g) { return a.groups.indexOf(g) >= 0; }) && areaFit(a, e); });
+    setList('<div class="lsec">Suggested</div>' + listItems(p.w.concat(p.s), 'area/' + aid, id, { letters: false }) + '<div class="lsec">More A–Z</div>' + listItems(more, 'area/' + aid, id, { letters: false }));
+    var ex = id && BY[id];
+    if (ex) { $('#main').innerHTML = '<a class="small" href="#/area/' + aid + '">‹ ' + esc(a.name) + '</a>' + exerciseHTML(ex); mountExercise(ex); return; }
+    function row(e) { return '<div class="card exrow">' + (e.img ? '<img data-img="' + e.img[1] + '" alt="">' : '') + '<div><a href="#/area/' + aid + '/' + e.id + '"><b>' + esc(e.name) + '</b></a><div class="muted small">' + esc(e.primary.map(gname).join(', ')) + ' · ' + esc(EQUIP[e.equip]) + (owned(e.equip) ? '' : ' (not in your equipment list)') + '</div></div></div>'; }
+    $('#main').innerHTML = '<a class="small" href="#/quick">‹ Quick select</a><h1>' + esc(a.name) + '</h1><p>A well-rounded mix for this area: ' + esc(a.groups.map(gname).join(', ')) + '.</p>' +
+      '<button class="btn" id="addAll">＋ Add all to my plan</button><h2>Workouts</h2>' + p.w.map(row).join('') + '<h2>Stretches</h2>' + (p.s.map(row).join('') || '<p class="muted">None for this area.</p>');
+    $('#addAll').onclick = function () { addToPlanSheet(p.w.concat(p.s).map(function (e) { return e.id; })); };
+  };
+
+  // Body map (front, back, 3D) and Quick select share one page.
+  var AREA_COL = { 'upper-abs': '#e8553e', 'lower-abs': '#f08a5d', sides: '#f4b942', chest: '#5aa469', back: '#2f6fb0', shoulders: '#8e6cc0', arms: '#d1495b', hips: '#3aa6a0', legs: '#6b8e23' };
+  function areaOf(g, upper) {
+    if (g === 'abs') return upper ? 'upper-abs' : 'lower-abs';
+    for (var i = 0; i < AREAS.length; i++) if (AREAS[i].id !== 'upper-abs' && AREAS[i].id !== 'lower-abs' && AREAS[i].groups.indexOf(g) >= 0) return AREAS[i].id;
+    if (g === 'hip-flexors') return 'hips';
+    return null;
+  }
+  var bodyState = { side: 'front', sel: null };
+  function mapSVG(side, quick) {
+    var m = window.BODY_MAP[side], sil = '', shapes = '', defs = '';
+    m.shapes.forEach(function (s) { sil += '<polygon class="sil" points="' + s.p + '"/>'; });
+    if (quick) defs = '<defs><clipPath id="cu"><rect x="0" y="0" width="1000" height="800"/></clipPath><clipPath id="cl"><rect x="0" y="800" width="1000" height="1400"/></clipPath></defs>';
+    m.shapes.forEach(function (s) {
+      if (!s.g) { shapes += '<polygon class="head" points="' + s.p + '"/>'; return; }
+      if (quick) {
+        if (s.g === 'abs') ['cu', 'cl'].forEach(function (c) { var a = areaOf('abs', c === 'cu'); shapes += '<polygon class="m" data-a="' + a + '" clip-path="url(#' + c + ')" style="fill:' + AREA_COL[a] + '" points="' + s.p + '"><title>' + esc(areaName(a)) + '</title></polygon>'; });
+        else { var a = areaOf(s.g); shapes += '<polygon class="m" data-a="' + a + '" style="fill:' + (AREA_COL[a] || '#ccc') + '" points="' + s.p + '"><title>' + esc(areaName(a)) + '</title></polygon>'; }
+      } else shapes += '<polygon class="m' + (G[s.g] && G[s.g].type !== 'muscle' ? ' t' : '') + '" data-g="' + s.g + '" points="' + s.p + '"><title>' + esc(gname(s.g)) + '</title></polygon>';
+    });
+    return '<svg class="map-svg" viewBox="' + m.vb + '" role="img" aria-label="' + side + ' of body">' + defs + '<g>' + sil + '</g>' + shapes + '</svg>';
+  }
+  function areaName(a) { var x = AREAS.filter(function (y) { return y.id === a; })[0]; return x ? x.name : ''; }
+  function groupCard(g) {
+    var gg = G[g], f = forGroup(g);
+    return '<div class="card desc"><b>' + esc(gg.name) + '</b> <span class="muted small">' + (gg.type === 'tendon' ? 'Tendon' : gg.type === 'connective' ? 'Connective tissue' : 'Muscle') + '</span><p class="small">' + esc(gg.desc) + '</p>' +
+      '<a class="btn" href="#/group/' + g + '">Show workouts/stretches (' + (f.w.length + f.s.length) + ')</a></div>';
+  }
+  function areaCard(a) {
+    var x = AREAS.filter(function (y) { return y.id === a; })[0];
+    return '<div class="card"><b>' + esc(x.name) + '</b><p class="small muted">' + esc(x.groups.map(gname).join(', ')) + '</p><a class="btn" href="#/area/' + a + '">Show a well-rounded list</a></div>';
+  }
+  V.body = function (quick) {
+    setList(null);
+    var sd = bodyState.side;
+    var main = $('#main');
+    main.innerHTML = '<div class="row" style="justify-content:space-between"><button class="btn ' + (quick ? '' : 'sec') + ' sm" id="qs">⚡ Quick select' + (quick ? ' (on)' : '') + '</button>' +
+      '<div class="seg" role="tablist"><button data-s="front" class="' + (sd === 'front' ? 'on' : '') + '">Front</button><button data-s="back" class="' + (sd === 'back' ? 'on' : '') + '">Back</button><button data-s="3d" class="' + (sd === '3d' ? 'on' : '') + '">3D</button></div></div>' +
+      '<p class="muted small">' + (quick ? 'Tap an area for a ready-made mix of workouts and stretches.' : 'Tap a muscle or tendon to learn what it does.') + '</p>' +
+      '<div class="map-wrap" id="mapBox"></div><div id="info"></div>' +
+      (quick ? '<div class="chips">' + AREAS.map(function (a) { return '<a class="chip" style="border-color:' + AREA_COL[a.id] + '" href="#/area/' + a.id + '">' + esc(a.name) + '</a>'; }).join('') + '</div>' : '');
+    $('#qs').onclick = function () { go(quick ? 'body' : 'quick'); };
+    $$('.seg button', main).forEach(function (b) { b.onclick = function () { bodyState.side = b.getAttribute('data-s'); V.body(quick); }; });
+    var box = $('#mapBox');
+    function pick(g) {
+      bodyState.sel = g;
+      $$('.m', box).forEach(function (p) { var pg = p.getAttribute('data-g'); p.classList.toggle('hit', pg === g); p.classList.toggle('rel', !!(g && G[g].related && G[g].related.indexOf(pg) >= 0)); });
+      $('#info').innerHTML = g ? groupCard(g) : '';
+    }
+    function pickArea(a) {
+      $$('.m', box).forEach(function (p) { p.style.opacity = !a || p.getAttribute('data-a') === a ? '1' : '.35'; });
+      $('#info').innerHTML = a ? areaCard(a) : '';
+    }
+    if (sd === '3d') {
+      if (window.Body3D && Body3D.supported()) {
+        box.innerHTML = '<canvas id="c3d"></canvas><p class="muted small">Drag to turn, pinch or use the wheel to zoom, tap a part to select it.</p>';
+        var stop3 = Body3D.mount($('#c3d'), { quick: quick, areaOf: areaOf, colors: AREA_COL, onPick: function (g, upper) { if (quick) pickArea(g ? areaOf(g, upper) : null); else { $('#info').innerHTML = g ? groupCard(g) : ''; bodyState.sel = g; } } , selected: quick ? null : bodyState.sel });
+        onLeave(stop3);
+      } else box.innerHTML = '<p class="muted">The 3D view needs WebGL, which this browser has turned off. The front and back maps work the same way.</p>';
+      if (!quick && bodyState.sel && G[bodyState.sel]) $('#info').innerHTML = groupCard(bodyState.sel);
+      return;
+    }
+    box.innerHTML = mapSVG(sd, quick);
+    box.onclick = function (e) {
+      var p = e.target.closest('.m'); if (!p) return;
+      if (quick) pickArea(p.getAttribute('data-a')); else pick(p.getAttribute('data-g'));
+    };
+    if (!quick && bodyState.sel) pick(bodyState.sel);
+  };
+  V.quick = function () { V.body(true); };
+
+  // ---------- logging ----------
+  function draftKey(k) { return S.draftPrefix() + k; }
+  function loadDraft(k) { try { return JSON.parse(localStorage.getItem(draftKey(k)) || 'null'); } catch (e) { return null; } }
+  function saveDraft(k, d) { try { localStorage.setItem(draftKey(k), JSON.stringify(d)); } catch (e) {} }
+  function exCard(ex, i, setsN, forceTest, draft) {
+    var r = forceTest ? E.next(ex, [], ctxFor(ex, setsN)) : rec(ex, setsN);
+    var test = r.mode === 'test';
+    var n = test ? 1 : (r.sets || setsN || 3);
+    var hdr = '<div class="row" style="justify-content:space-between"><a href="#/' + (ex.kind === 'stretch' ? 'stretches' : 'workouts') + '/' + ex.id + '"><b>' + esc(ex.name) + '</b></a><span class="muted small">' + esc(EQUIP[ex.equip]) + '</span></div>';
+    if (ex.load === 'hold') {
+      var dd = draft && draft[ex.id] && draft[ex.id].done;
+      return '<div class="card" data-ex="' + ex.id + '" data-kind="hold">' + hdr + '<div class="presc">' + esc(presc(ex, r)) + '</div><div class="tip">' + esc(r.msg) + '</div><label class="row"><input type="checkbox" class="hdone"' + (dd ? ' checked' : '') + '> Done</label></div>';
+    }
+    var unitW = ex.load === 'weight', unitR = ex.load === 'time' ? 'Seconds' : 'Reps';
+    var uni = isUni(ex), order = uni ? weakFirst(ex) : [''];
+    var dsets = (draft && draft[ex.id] && draft[ex.id].sets) || [];
+    // Sets she added or deleted on this page stay as she left them (draft wins over the plan count).
+    if (!test && dsets.length) n = uni ? new Set(dsets.map(function (x) { return +x.s; })).size : dsets.length;
+    var rows = '';
+    for (var s = 0; s < n; s++) {
+      order.forEach(function (side, si) {
+        var dv = (uni ? dsets.filter(function (x) { return +x.s === s && x.side === side; })[0] : dsets[s]) || {};
+        var wv = dv.w != null ? dv.w : (r.weight != null ? r.weight : '');
+        var wcell = '';
+        if (unitW) wcell = '<td><input inputmode="decimal" class="w" value="' + esc(wv) + '" aria-label="Weight"></td>';
+        else if (ex.load === 'band') wcell = '<td><select class="w" aria-label="Band">' + (st().eq.bands.length ? st().eq.bands : ['Light', 'Medium', 'Heavy']).map(function (b, bi) { return '<option value="' + bi + '"' + (+wv === bi ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select></td>';
+        var cls = (dv.d ? 'done-set' : '') + (uni && si ? ' pair2' : '');
+        rows += '<tr data-s="' + s + '"' + (uni ? ' data-side="' + side + '"' : '') + ' class="' + cls + '"><td>' + (si ? '' : (test ? 'Test' : s + 1)) + '</td>' + (uni ? '<td class="sd">' + (side === 'L' ? 'Left' : 'Right') + '</td>' : '') + wcell + '<td><input inputmode="numeric" class="r" value="' + esc(dv.r != null ? dv.r : '') + '" placeholder="' + esc(r.target != null ? r.target : (test ? 'max' : '')) + '" aria-label="' + (uni ? (side === 'L' ? 'Left ' : 'Right ') : '') + unitR + '"></td><td><input type="checkbox" class="d"' + (dv.d ? ' checked' : '') + ' aria-label="Set done"></td>' + (test ? '' : '<td>' + (si ? '' : '<button type="button" class="delset" aria-label="Delete set" title="Delete this set">✕</button>') + '</td>') + '</tr>';
+      });
+    }
+    var head = '<tr><th>Set</th>' + (uni ? '<th>Side</th>' : '') + (unitW ? '<th>' + units() + (ex.equip === 'dumbbell' ? ' each' : '') + '</th>' : ex.load === 'band' ? '<th>Band</th>' : '') + '<th>' + unitR + '</th><th>✓</th>' + (test ? '' : '<th></th>') + '</tr>';
+    var ll = lastLine(ex, r);
+    return '<div class="card" data-ex="' + ex.id + '" data-test="' + (test ? 1 : 0) + '"' + (uni ? ' data-uni="1"' : '') + ' data-rest="' + (ex.compound ? 120 : 75) + '">' + hdr +
+      '<div class="presc">Today: ' + esc(presc(ex, r)) + badges(r) + '</div>' + (ll ? '<div class="muted small">' + esc(ll) + '</div>' : '') +
+      '<div class="' + tipClass(r) + '">' + esc(r.msg) + (r.assumed ? ' (I assumed ' + (units() === 'kg' ? '2.5 kg' : '5 lb') + ' steps. Add your equipment in Settings for exact jumps.)' : '') + '</div>' + sideTipHtml(ex) +
+      '<table class="sets' + (uni ? ' uni' : '') + '">' + head + rows + '</table>' + (test ? '' : '<button class="btn sec sm addset" type="button">＋ Set</button>') + '</div>';
+  }
+  // Extra workouts: any move she types on the log page, even one not in her plan.
+  // Saved as logs with ex 'x-<name>', extra: true and her own name for it; the planner and weight advice never read them.
+  function xId(name) { var k = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); return k ? 'x-' + k : ''; }
+  function xRow(d, s) { d = d || {}; return '<tr data-s="' + s + '"' + (d.d ? ' class="done-set"' : '') + '><td>' + (s + 1) + '</td><td><input inputmode="decimal" class="w" value="' + esc(d.w != null && d.w !== 0 ? d.w : '') + '" aria-label="Weight"></td><td><input inputmode="numeric" class="r" value="' + esc(d.r != null ? d.r : '') + '" aria-label="Reps"></td><td><input type="checkbox" class="d"' + (d.d ? ' checked' : '') + ' aria-label="Set done"></td><td><button type="button" class="delset" aria-label="Delete set" title="Delete this set">✕</button></td></tr>'; }
+  function xTable(sets, noDone) {
+    sets = sets && sets.length ? sets : [{}, {}, {}];
+    var t = '<table class="sets"><tr><th>Set</th><th>' + units() + '</th><th>Reps</th><th>✓</th><th></th></tr>' + sets.map(xRow).join('') + '</table>';
+    if (noDone) t = t.replace(/<th>✓<\/th>/, '').replace(/<td><input type="checkbox" class="d"[^>]*><\/td>/g, '');
+    return t + '<button class="btn sec sm addset" type="button">＋ Set</button>';
+  }
+  function xCard(x) { return '<div class="card xcard" data-x="' + esc(x.name) + '" data-rest="75"><div class="row" style="justify-content:space-between"><b>' + esc(x.name) + '</b><span class="row"><span class="muted small">Extra</span><button type="button" class="btn warn sm xrm">Remove</button></span></div>' + xTable(x.sets) + '</div>'; }
+  function xSets(tb) { return $$('tr[data-s]', tb).map(function (tr) { var d = $('.d', tr); return { w: $('.w', tr).value, r: $('.r', tr).value, d: d ? d.checked : false }; }); }
+  function xClean(sets) { return sets.filter(function (s) { return String(s.r).trim() !== ''; }).map(function (s) { return { w: parseFloat(s.w) || 0, r: parseFloat(s.r) || 0 }; }).filter(function (s) { return s.r > 0; }); }
+  function xText(l) { return l.sets.map(function (x) { return (x.w > 0 ? E.fmt(x.w, '') + '×' : '') + x.r; }).join(', '); }
+  function collectX(main) { return $$('.xcard', main).map(function (c) { return { name: c.getAttribute('data-x'), sets: xSets($('table', c)) }; }); }
+  function xNames() { var seen = {}; st().logs.forEach(function (l) { if (l.extra && l.name) seen[l.name] = 1; }); return Object.keys(seen); }
+  // ＋ Set and ✕ on a plain extra table (Tracking edit); the log page has its own handlers for these.
+  function xTableClick(e) {
+    if (e.target.classList.contains('addset')) { var t = e.target.previousElementSibling, n = t.rows.length - 1, last = t.rows[n], w0 = last ? $('.w', last).value : ''; t.tBodies[0].insertAdjacentHTML('beforeend', xRow({ w: w0 }, n)); if (!$('.d', last)) { var nr0 = t.rows[n + 1]; nr0.deleteCell(3); } $('.r', t.rows[n + 1]).focus(); return true; }
+    if (e.target.classList.contains('delset')) { var tb = e.target.closest('table'); if ($$('tr[data-s]', tb).length <= 1) { $$('input', e.target.closest('tr')).forEach(function (x) { x.value = ''; }); return true; } e.target.closest('tr').remove(); $$('tr[data-s]', tb).forEach(function (x, k) { x.setAttribute('data-s', k); x.cells[0].textContent = k + 1; }); return true; }
+    return false;
+  }
+  function collect(main) {
+    var out = {};
+    $$('.card[data-ex]', main).forEach(function (c) {
+      var id = c.getAttribute('data-ex');
+      if (c.getAttribute('data-kind') === 'hold') { out[id] = { done: $('.hdone', c).checked }; return; }
+      out[id] = { test: c.getAttribute('data-test') === '1', sets: $$('tr', c).slice(1).map(function (tr) { var w = $('.w', tr), r = $('.r', tr); return { s: tr.getAttribute('data-s'), side: tr.getAttribute('data-side') || undefined, w: w ? w.value : null, r: r.value, d: $('.d', tr).checked }; }) };
+    });
+    return out;
+  }
+  var timer = null;
+  function startRest(sec) {
+    stopRest();
+    var end = Date.now() + sec * 1000, el = document.createElement('div');
+    el.className = 'timer'; document.body.appendChild(el);
+    function tick() { var left = Math.max(0, Math.round((end - Date.now()) / 1000)); el.innerHTML = 'Rest ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' <button type="button">+30</button><button type="button">✕</button>'; var b = el.querySelectorAll('button'); b[0].onclick = function () { end += 30000; tick(); }; b[1].onclick = stopRest; if (!left) { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); el.innerHTML = 'Rest done <button type="button">✕</button>'; el.querySelector('button').onclick = stopRest; clearInterval(timer.h); } }
+    timer = { el: el, h: setInterval(tick, 1000) }; tick();
+  }
+  function stopRest() { if (timer) { clearInterval(timer.h); timer.el.remove(); timer = null; } }
+  function nextTimePage(title, ids, savedIds, sets, when, nextIso, extras) {
+    var main = $('#main');
+    var rows = ids.filter(function (id) { return BY[id] && savedIds.indexOf(id) >= 0; }).map(function (id) {
+      var ex = BY[id], r = rec(ex, sets && sets[id], nextIso || nextFor(id));
+      return '<div class="card"><a href="#/progress/' + ex.id + '"><b>' + esc(ex.name) + '</b></a><div class="presc">' + esc(presc(ex, r)) + badges(r) + '</div><div class="' + tipClass(r) + '">' + esc(r.msg) + '</div>' + sideTipHtml(ex) + '</div>';
+    });
+    var notDone = ids.filter(function (id) { return BY[id] && savedIds.indexOf(id) < 0; }).map(function (id) { return BY[id].name; });
+    main.innerHTML = '<h1>Saved</h1><p>' + esc(title) + ' is logged for ' + niceDate(today()) + '. Here is what to do ' + esc(when) + ':</p>' + rows.join('') +
+      (extras && extras.length ? '<div class="card"><b>Extra workouts logged</b><div class="small">' + extras.map(function (x) { return '<a href="#/progress/' + encodeURIComponent(xId(x)) + '">' + esc(x) + '</a>'; }).join(', ') + '</div><div class="muted small">Edit or delete them on the Tracking page.</div></div>' : '') +
+      (notDone.length ? '<p class="muted small">Not logged this time: ' + esc(notDone.join(', ')) + '.</p>' : '') +
+      '<div class="row"><a class="btn" href="#/today">Back to Today</a><a class="btn sec" href="#/progress">Tracking</a></div>';
+    main.scrollTop = 0;
+  }
+  function sessionPage(title, ids, key, opts) {
+    opts = opts || {};
+    var draft = loadDraft(key) || {};
+    if (draft.date && draft.date !== today()) draft = {};
+    var main = $('#main');
+    var offBox = function (id) { return '<label class="offbox"><input type="checkbox" class="offc" id="' + id + '"' + (draft.off ? ' checked' : '') + '> <span><b>I felt off today</b> (tired, sick, sore, or any other reason). Your numbers won\'t go up next time.</span></label>'; };
+    var quick = !!opts.quick;
+    main.innerHTML = '<h1>' + esc(title) + '</h1><p class="muted small">' + niceDate(today()) + '. ' + (quick ? 'Do each move as shown below. When you finish, come back up here.' : 'Fill in what you actually did.') + ' Your entries are kept if you leave this page.</p>' +
+      (quick ? '<div class="card qcard" id="qcard"><b class="qh">Did you finish the whole routine as shown?</b>' + offBox('offDay') +
+        '<div class="row" id="qbtns"><button class="btn" id="allDone">✓ Yes, I completed all of them</button><button class="btn sec" id="notAll">No, I didn\'t complete it all</button></div>' +
+        '<div id="qnote" class="tip" hidden></div></div>' : '') +
+      ids.map(function (id, i) { return BY[id] ? exCard(BY[id], i, opts.sets && opts.sets[id], opts.test, draft.v) : ''; }).join('') +
+      '<div id="xbox">' + (draft.x || []).map(xCard).join('') + '</div>' +
+      '<div class="card" id="xadd"><button class="btn sec" id="xopen" type="button">＋ Add workout</button><div id="xform" hidden><label class="field">Workout name<input id="xname" list="xlist" maxlength="40" autocomplete="off" placeholder="Any workout, even one not in your plan"></label>' +
+      '<datalist id="xlist">' + xNames().concat(WORKOUTS.map(function (e) { return e.name; })).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
+      '<div class="row"><button class="btn sm" id="xgo" type="button">Open it</button><button class="btn sec sm" id="xcancel" type="button">Cancel</button></div></div></div>' +
+      (quick ? offBox('offDay2') : offBox('offDay')) +
+      '<p class="safety">Stop if it hurts, and check your form.</p><div class="row"><button class="btn" id="saveW">Save workout</button><button class="btn sec" id="clrW">Clear</button></div>';
+    function persist() { saveDraft(key, { date: today(), v: collect(main), x: collectX(main), off: $('#offDay').checked }); }
+    function openExtra() {
+      var nm = $('#xname').value.replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (!xId(nm)) { toast('Type the workout\'s name first.'); $('#xname').focus(); return; }
+      if (collectX(main).some(function (x) { return xId(x.name) === xId(nm); })) { toast(nm + ' is already open below.'); return; }
+      $('#xbox').insertAdjacentHTML('beforeend', xCard({ name: nm }));
+      $('#xname').value = ''; $('#xform').hidden = true; $('#xopen').hidden = false;
+      var c = $('#xbox').lastElementChild; $('.w', c).focus(); c.scrollIntoView({ block: 'center' });
+      persist();
+    }
+    $('#xname').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); openExtra(); } };
+    // Fill every set with the planned numbers and tick it. Returns the moves that still need her own numbers.
+    function fillPlanned() {
+      var need = [];
+      $$('.card[data-ex]', main).forEach(function (c) {
+        c.classList.remove('needs');
+        if (c.getAttribute('data-kind') === 'hold') { $('.hdone', c).checked = true; return; }
+        var test = c.getAttribute('data-test') === '1', missing = false;
+        $$('tr', c).slice(1).forEach(function (tr) {
+          var r = $('.r', tr), w = $('.w', tr), ok = true;
+          if (!String(r.value).trim()) { if (!test && r.placeholder && r.placeholder !== 'max') r.value = r.placeholder; else ok = false; }
+          if (w && w.tagName === 'INPUT' && !(parseFloat(w.value) > 0)) ok = false;
+          if (ok && !test) { $('.d', tr).checked = true; tr.classList.add('done-set'); } else missing = true;
+        });
+        if (missing) { need.push(BY[c.getAttribute('data-ex')].name); c.classList.add('needs'); }
+      });
+      return need;
+    }
+    function quickNote(msg) { $('#qbtns').hidden = true; var q = $('#qnote'); q.hidden = false; q.textContent = msg; }
+    if (quick) {
+      $('#allDone').onclick = function () {
+        var need = fillPlanned(); persist();
+        if (need.length) {
+          quickNote('Everything else is filled in as planned. ' + need.join(', ') + (need.length === 1 ? ' needs' : ' need') + ' your own numbers (marked in orange), then tap Save workout at the bottom.');
+          var f = $('.card.needs', main); if (f) f.scrollIntoView({ block: 'start' });
+          return;
+        }
+        $('#saveW').click();
+      };
+      $('#notAll').onclick = function () {
+        fillPlanned(); persist();
+        quickNote('Everything is filled in as planned. Scroll down and change only what you didn\'t fully do: lower the reps or weight, or clear a set you skipped. Then tap Save workout at the bottom.');
+        var f = $('.card[data-ex]', main); if (f) f.scrollIntoView({ block: 'start' });
+      };
+    }
+    main.oninput = persist;
+    main.onchange = function (e) {
+      if (e.target.classList.contains('offc')) $$('.offc', main).forEach(function (b) { b.checked = e.target.checked; });
+      if (e.target.classList.contains('d')) { var tr = e.target.closest('tr'); tr.classList.toggle('done-set', e.target.checked); if (e.target.checked) { var r = $('.r', tr); if (!r.value && r.placeholder && r.placeholder !== 'max') r.value = r.placeholder; var c = e.target.closest('.card'); var rest = +c.getAttribute('data-rest'); if (rest) startRest(rest); } }
+      persist();
+    };
+    main.onclick = function (e) {
+      if (e.target.id === 'xopen') { e.target.hidden = true; $('#xform').hidden = false; $('#xname').focus(); return; }
+      if (e.target.id === 'xcancel') { $('#xname').value = ''; $('#xform').hidden = true; $('#xopen').hidden = false; return; }
+      if (e.target.id === 'xgo') { openExtra(); return; }
+      if (e.target.classList.contains('xrm')) {
+        var xc = e.target.closest('.xcard'), typed = $$('input.r, input.w', xc).some(function (x) { return String(x.value).trim(); });
+        if (typed && !confirm('Remove ' + xc.getAttribute('data-x') + ' and what you typed for it?')) return;
+        xc.remove(); persist(); return;
+      }
+      if (e.target.classList.contains('addset')) {
+        var t = e.target.previousElementSibling, take = e.target.closest('.card').getAttribute('data-uni') === '1' ? 2 : 1;
+        var src = Array.prototype.slice.call(t.rows, t.rows.length - take), ns = (t.rows.length - 1) / take;
+        src.forEach(function (row, qi) { var cl = row.cloneNode(true); cl.classList.remove('done-set'); $('.d', cl).checked = false; $('.r', cl).value = ''; var w0 = $('.w', row), w1 = $('.w', cl); if (w0 && w1) w1.value = w0.value; cl.setAttribute('data-s', ns); cl.cells[0].textContent = qi ? '' : ns + 1; t.tBodies[0].appendChild(cl); });
+        var nr = t.rows[t.rows.length - take], nw = nr && $('.w', nr), fr = nr && (nw && nw.tagName === 'INPUT' && !nw.value ? nw : $('.r', nr)); if (fr) fr.focus();
+        persist();
+      }
+      if (e.target.classList.contains('delset')) {
+        var tb = e.target.closest('table'), s0 = e.target.closest('tr').getAttribute('data-s');
+        var mine = $$('tr[data-s="' + s0 + '"]', tb), nsets = new Set($$('tr[data-s]', tb).map(function (x) { return x.getAttribute('data-s'); })).size;
+        if (nsets <= 1) { mine.forEach(function (x) { $('.r', x).value = ''; $('.d', x).checked = false; x.classList.remove('done-set'); }); toast('Set cleared. Type new numbers, or leave it empty to skip this move.'); }
+        else {
+          mine.forEach(function (x) { x.remove(); });
+          var k = -1, last = null; $$('tr[data-s]', tb).forEach(function (x) { var sv = x.getAttribute('data-s'); if (sv !== last) { k++; last = sv; x.cells[0].textContent = k + 1; } x.setAttribute('data-s', k); });
+          toast('Set deleted.');
+        }
+        persist();
+      }
+    };
+    // Weight typed on a set carries down to the later sets that are still empty.
+    main.addEventListener('change', function (e) {
+      var w = e.target; if (!w.classList || !w.classList.contains('w') || w.tagName !== 'INPUT' || !(parseFloat(w.value) > 0)) return;
+      var rowsW = $$('tr[data-s]', w.closest('table')), i = rowsW.indexOf(w.closest('tr'));
+      rowsW.slice(i + 1).forEach(function (x) { var wx = $('.w', x); if (wx && !String(wx.value).trim()) wx.value = w.value; });
+      persist();
+    });
+    $('#clrW').onclick = function () { if (confirm('Clear what you typed on this page?')) { localStorage.removeItem(draftKey(key)); route(); } };
+    $('#saveW').onclick = function () {
+      var v = collect(main), bad = '', oneSide = null, savedIds = [], pending = [], late = opts.lateFor || undefined, off = $('#offDay').checked || undefined;
+      Object.keys(v).forEach(function (id) {
+        var ex = BY[id], d = v[id], sets;
+        if (d.done != null) { if (d.done) { pending.push({ id: S.uid(), ex: id, date: today(), lateFor: late, sets: [{ w: 0, r: 1 }], t: Date.now() }); savedIds.push(id); } return; }
+        if (isUni(ex)) {
+          var rowsU = d.sets.filter(function (s) { return String(s.r).trim() !== ''; }).map(function (s) { return { s: +s.s, side: s.side, w: ex.load === 'weight' || ex.load === 'band' ? parseFloat(s.w) || 0 : 0, r: parseFloat(s.r) || 0 }; }).filter(function (s) { return s.r > 0 && (s.side === 'L' || s.side === 'R'); });
+          if (!rowsU.length) return;
+          if (ex.load === 'weight' && rowsU.some(function (s) { return !(s.w > 0); })) { bad = bad || ex.name; return; }
+          var pr = E.pairSides(ex.load, rowsU);
+          if (pr.half.length) { var has = rowsU.filter(function (x) { return x.s === pr.half[0]; })[0].side; oneSide = oneSide || { name: ex.name, set: pr.half[0] + 1, has: has }; return; }
+          var sideList = function (sd) { return rowsU.filter(function (x) { return x.side === sd; }).sort(function (a, b) { return a.s - b.s; }).map(function (x) { return { w: x.w, r: x.r }; }); };
+          pending.push({ id: S.uid(), ex: id, date: today(), lateFor: late, off: off, sets: pr.sets, sides: { L: sideList('L'), R: sideList('R') }, test: !!d.test, t: Date.now() }); savedIds.push(id);
+          return;
+        }
+        sets = d.sets.filter(function (s) { return String(s.r).trim() !== ''; }).map(function (s) { return { w: ex.load === 'weight' || ex.load === 'band' ? parseFloat(s.w) || 0 : 0, r: parseFloat(s.r) || 0 }; }).filter(function (s) { return s.r > 0; });
+        if (!sets.length) return;
+        if (ex.load === 'weight' && sets.some(function (s) { return !(s.w > 0); })) { bad = bad || ex.name; return; }
+        pending.push({ id: S.uid(), ex: id, date: today(), lateFor: late, off: off, sets: sets, test: !!d.test, t: Date.now() }); savedIds.push(id);
+      });
+      var xv = collectX(main), xSaved = [];
+      xv.forEach(function (x) {
+        var xs = xClean(x.sets); if (!xs.length) return;
+        pending.push({ id: S.uid(), ex: xId(x.name), name: x.name, extra: true, date: today(), lateFor: late, off: off, sets: xs, t: Date.now() }); xSaved.push(x.name);
+      });
+      // check everything before saving anything
+      if (bad) { alert('Please enter the weight you used for ' + bad + '.'); return; }
+      if (oneSide) { alert(oneSide.name + ', set ' + oneSide.set + ' has your ' + sideName(oneSide.has) + ' side but not your ' + sideName(oneSide.has === 'L' ? 'R' : 'L') + '. Enter the other side (or clear this one), then save again.'); return; }
+      if (!pending.length) { toast('Nothing to save yet. Enter your reps first.'); return; }
+      var draftNow = { date: today(), v: v, x: xv, off: !!off }, skipsBefore = (st().skips || []).slice(), newIds = pending.map(function (l) { return l.id; });
+      Array.prototype.push.apply(st().logs, pending);
+      if (late) st().skips = (st().skips || []).filter(function (x) { return x.date !== late; });
+      var n = pending.length;
+      S.save(); localStorage.removeItem(draftKey(key)); stopRest();
+      if (window.Sync) Sync.push();
+      toast('Saved ' + n + (n === 1 ? ' exercise.' : ' exercises.'));
+      nextTimePage(title, ids, savedIds, opts.sets, opts.when || 'next time', opts.nextIso, xSaved);
+      var ub = document.createElement('button'); ub.className = 'btn sec sm'; ub.id = 'undoSave'; ub.type = 'button'; ub.textContent = 'Undo this save';
+      ub.onclick = function () {
+        st().logs = st().logs.filter(function (l) { return newIds.indexOf(l.id) < 0; });
+        st().skips = skipsBefore; S.save(); saveDraft(key, draftNow);
+        if (window.Sync) Sync.push();
+        toast('Save undone. Your entries are back.'); route();
+      };
+      $('#main').appendChild(ub);
+    };
+  }
+  V.log = function (id, test) { var ex = BY[id]; if (!ex) return go('workouts'); setList(null); sessionPage(ex.name, [id], 'ex-' + id, { test: false, when: 'next time (' + niceDate(nextFor(id)) + ')', nextIso: nextFor(id) }); };
+  V['do'] = function (wid, forIso) {
+    var w = st().plan.workouts.filter(function (x) { return x.id === wid; })[0]; if (!w) return go('today');
+    var d = w.days[0], td = today();
+    setList(null);
+    if (!dayItems(d).length) return go('plan/' + d);
+    // forIso: a missed day she is making up now (must be an earlier date on the same weekday)
+    if (forIso && !(/^\d{4}-\d\d-\d\d$/.test(forIso) && forIso < td && new Date(E.toDay(forIso)).getDay() === d)) forIso = '';
+    var sets = {}; w.items.forEach(function (it) { sets[it.ex] = it.sets; });
+    var lateBy = forIso ? E.daysBetween(forIso, td) : 0;
+    var forDate = forIso || td, already = w.items.some(function (it) { return loggedOn(it.ex, forDate); });
+    sessionPage(dayTitle(d) + (forIso ? ' (for ' + niceDate(forIso) + ', ' + lateBy + (lateBy === 1 ? ' day' : ' days') + ' late)' : ''), w.items.map(function (it) { return it.ex; }), 'w-' + wid + (forIso ? '-' + forIso : ''), { sets: sets, when: 'next ' + FULL[d] + ' (' + niceDate(nextDate(d)) + ')', nextIso: nextDate(d), lateFor: forIso || '', quick: !already });
+  };
+
+  // ---------- today ----------
+  function weekStart(ms) { var dt = new Date(E.toDay(E.isoDay(ms))); var back = (dt.getDay() + 6) % 7; dt.setDate(dt.getDate() - back); return dt; }
+  V.today = function () {
+    setList(null);
+    var s = st(), main = $('#main');
+    if (!s.settings.welcomed) return welcome();
+    var dow = new Date().getDay(), its = dayItems(dow), td = today();
+    var lastDone = s.logs.length ? s.logs[s.logs.length - 1].date : null;
+    var html = '<h1>Today</h1><p class="muted">' + niceDate(td) + (lastDone ? ' · last workout ' + niceDate(lastDone) : '') + '</p>';
+    if (its.length) {
+      var dd = dayDone(dow, td), all = dd.n === dd.of;
+      html += '<div class="card"><div class="row" style="justify-content:space-between"><b style="font-size:18px">' + esc(dayTitle(dow)) + '</b><span class="' + (all ? 'good' : 'muted') + ' small">' + (all ? '✓ Done for today' : dd.n + ' of ' + dd.of + ' done') + '</span></div>' +
+        its.map(function (it) { var ex = BY[it.ex], ok = loggedOn(it.ex, td), r = rec(ex, it.sets, ok ? nextDate(dow) : td); return '<div class="mv' + (ok ? ' ok' : '') + '"><span class="mk">' + (ok ? '✓' : '○') + '</span><span><a href="#/' + (ex.kind === 'stretch' ? 'stretches' : 'workouts') + '/' + ex.id + '">' + esc(ex.name) + '</a><span class="small presc2">' + (ok ? 'Next ' + FULL[dow] + ': ' : '') + esc(presc(ex, r)) + badges(r) + '</span></span></div>'; }).join('') +
+        '<div class="row" style="margin-top:10px"><a class="btn" href="#/do/d' + dow + '">' + (all ? 'Open again' : dd.n ? 'Continue ' + FULL[dow] + '\'s routine' : 'Start ' + FULL[dow] + '\'s routine') + '</a><a class="btn sec" href="#/plan/' + dow + '">Edit ' + FULL[dow] + '</a></div></div>';
+    } else {
+      var any = ORDER.some(function (d) { return dayItems(d).length; });
+      html += '<div class="card"><b>Nothing set for ' + FULL[dow] + 's.</b> ' + (any ? 'Rest is part of getting stronger.' : '') + '<p>' + (any ? 'Want a workout today? <a href="#/plan/' + dow + '">Set up ' + FULL[dow] + '</a> or do another day below.' : 'Set up a routine for each day you work out. Start with <a href="#/quick">Quick select</a> for a ready-made mix, or pick moves from the <a href="#/body">body map</a> or the A–Z lists, then tap “Add to my plan” and pick the day.') + '</p></div>';
+    }
+    var xToday = s.logs.filter(function (l) { return l.extra && (l.lateFor || l.date) === td; });
+    if (xToday.length) html += '<div class="card"><b>Extra workouts today</b>' + xToday.map(function (l) { return '<div class="mv ok"><span class="mk">✓</span><span><a href="#/progress/' + encodeURIComponent(l.ex) + '">' + esc(l.name) + '</a><span class="small presc2">' + esc(xText(l)) + '</span></span></div>'; }).join('') + '<div class="muted small">Tap one to edit or delete it.</div></div>';
+    // missed days in the last week: make it up late, or skip it
+    var start = s.plan.start || td, miss = [];
+    for (var back = 7; back >= 1; back--) {
+      var iso0 = addDays(td, -back), d0 = new Date(E.toDay(iso0)).getDay();
+      if (iso0 < start || !dayItems(d0).length) continue;
+      var dn0 = dayDone(d0, iso0);
+      if (dn0.n < dn0.of) miss.push({ iso: iso0, d: d0, n: dn0.n, of: dn0.of, sk: skipped(iso0), late: back });
+    }
+    if (miss.length) html += '<h2>Missed days</h2><div class="card">' + miss.map(function (m) {
+      return '<div class="mrow" data-iso="' + m.iso + '" data-d="' + m.d + '"><div><b>' + esc(niceDate(m.iso)) + '</b> · ' + esc(dayTitle(m.d)) + ' <span class="muted small">' + (m.sk ? 'skipped' : m.n + ' of ' + m.of + ' done') + '</span></div>' +
+        (m.sk ? '<div class="row"><button class="btn sec sm" data-act="unskip">Undo skip</button></div>' : '<div class="row"><a class="btn sm" href="#/do/d' + m.d + '/' + m.iso + '">Do it now (' + m.late + (m.late === 1 ? ' day' : ' days') + ' late)</a><button class="btn sec sm" data-act="skip">Skip it</button></div>') + '</div>';
+    }).join('') + '<p class="muted small">Done late counts as that day\'s workout. Skipping one day changes no weights; a move left undone for over 2 weeks eases back a little.</p></div>';
+    // this week, Monday first
+    var ws = weekStart(Date.now());
+    html += '<h2>This week</h2><div class="week">' + ORDER.map(function (d, i) {
+      var dt = new Date(ws); dt.setDate(ws.getDate() + i); var iso = E.isoDay(dt.getTime()), n = dayItems(d).length, st0 = '', cls = 'wd';
+      if (iso === td) cls += ' today';
+      if (!n) st0 = 'rest';
+      else { var dn = dayDone(d, iso); if (dn.n === dn.of) { st0 = lateOn(iso) ? '✓ late' : '✓'; cls += ' done'; } else if (iso > td) st0 = n + ' moves'; else if (skipped(iso)) { st0 = 'skipped'; cls += ' skip'; } else if (dn.n) { st0 = dn.n + '/' + dn.of; cls += ' part'; } else st0 = iso === td ? 'to do' : 'missed'; }
+      return '<a class="' + cls + '" href="#/plan/' + d + '"><b>' + DAYS[d] + '</b><span>' + dt.getDate() + '</span><span class="small">' + st0 + '</span></a>';
+    }).join('') + '</div>';
+    var others = ORDER.filter(function (d) { return d !== dow && dayItems(d).length; });
+    if (others.length) html += '<p class="small muted" style="margin-top:12px">Doing a different day\'s routine today?</p><div class="chips">' + others.map(function (d) { return '<a class="chip" href="#/do/d' + d + '">' + esc(dayTitle(d)) + '</a>'; }).join('') + '</div>';
+    if (s.food && s.food.goal) { var lw = (s.weighins || []).slice(-1)[0]; html += '<div class="card small" style="margin-top:12px">' + (lw ? 'Last weigh-in ' + esc(niceDate(lw.date)) + '. ' : 'No weigh-ins yet. ') + '<a href="#/food">Weigh in and see today\'s calories</a></div>'; }
+    html += '<p class="safety">Stop if it hurts, and check your form. If you have a health condition or an injury, check with your doctor before starting.</p>';
+    main.innerHTML = html;
+    main.onclick = function (e) {
+      var b = e.target.closest('button[data-act]'); if (!b) return;
+      var row = b.closest('[data-iso]'), iso = row.getAttribute('data-iso'), d = +row.getAttribute('data-d');
+      s.skips = (s.skips || []).filter(function (x) { return x.date !== iso; });
+      if (b.getAttribute('data-act') === 'skip') { s.skips.push({ date: iso, day: d }); toast('Skipped ' + FULL[d] + '. One skip changes no weights.'); }
+      S.save(); if (window.Sync) Sync.push(); V.today();
+    };
+  };
+  function welcome() {
+    var p = st().profile;
+    $('#main').innerHTML = '<h1>Welcome</h1><p>This app keeps track of your workouts and works out how much weight to use next time, so you don\'t have to. Everything stays on this phone unless you turn on the Google Sheet copy in Settings.</p>' +
+      '<p class="safety">Stop if it hurts, and check your form. If you have a health condition or an injury, check with your doctor before starting.</p>' +
+      '<h2>A few quick questions (optional)</h2><p class="muted small">Kept on this phone for your own notes. You pick your own weight for each exercise; the app goes by the sets you log.</p>' +
+      '<div class="grid2"><label class="field">Body weight<input id="pw" inputmode="decimal" value="' + esc(p.weight) + '"></label><label class="field">Units<select id="pu"><option value="lb">lb</option><option value="kg"' + (units() === 'kg' ? ' selected' : '') + '>kg</option></select></label>' +
+      '<label class="field">Height<input id="ph" placeholder="e.g. 5\'6&quot;" value="' + esc(p.height) + '"></label><label class="field">Age<input id="pa" inputmode="numeric" value="' + esc(p.age) + '"></label></div>' +
+      '<label class="field">Lifting experience<select id="px"><option value="new">New to lifting</option><option value="some" selected>Some</option><option value="regular">Lift regularly</option></select></label>' +
+      '<label class="field">Dumbbells you have (comma list)<input id="pd" placeholder="5, 8, 10, 12, 15, 20" value="' + esc((st().eq.dumbbells || []).join(', ')) + '"></label>' +
+      '<p class="muted small">You can add a barbell, machines, bands and more in Settings later.</p><div class="row"><button class="btn" id="wgo">Start</button><button class="btn sec" id="wskip">Skip</button></div>';
+    $('#px').value = p.experience || 'some';
+    $('#wgo').onclick = function () {
+      Object.assign(p, { weight: $('#pw').value.trim(), height: $('#ph').value.trim(), age: $('#pa').value.trim(), experience: $('#px').value });
+      st().settings.units = $('#pu').value; st().eq.dumbbells = nums($('#pd').value); st().settings.welcomed = true; S.save(); route();
+    };
+    $('#wskip').onclick = function () { st().settings.welcomed = true; S.save(); route(); };
+  }
+  function nums(s) { return String(s || '').split(/[,;\s]+/).map(parseFloat).filter(function (x) { return x > 0; }).sort(function (a, b) { return a - b; }); }
+
+  // ---------- plan ----------
+  V.plan = function (dsel) {
+    setList(null);
+    var p = st().plan, main = $('#main');
+    var d = /^[0-6]$/.test(String(dsel)) ? +dsel : (st().settings.planDay != null ? st().settings.planDay : new Date().getDay());
+    st().settings.planDay = d;
+    var w = routine(d);
+    var html = '<h1>My plan</h1><p class="muted small">Set up a routine for each day you work out. On that day, Today opens it, you log what you did, and the app tells you what to lift next time.</p>' +
+      '<div class="chips">' + ORDER.map(function (k) { var n = dayItems(k).length; return '<a class="chip' + (k === d ? ' on' : '') + '" href="#/plan/' + k + '">' + DAYS[k] + (n ? ' (' + n + ')' : '') + '</a>'; }).join('') + '</div>' +
+      '<div class="card"><h2 style="margin:4px 0">' + FULL[d] + '</h2><input id="dlabel" value="' + esc(w.label || '') + '" placeholder="Name it, for example Legs (optional)" style="width:100%;border:0;border-bottom:1px dashed #ccd;padding:6px 0;font-size:15px" aria-label="Name for ' + FULL[d] + '\'s routine">';
+    if (!w.items.length) html += '<p>No moves on ' + FULL[d] + 's yet. Add some from <a href="#/quick">Quick select</a>, the <a href="#/body">body map</a> or the <a href="#/workouts">A–Z lists</a>: tap “Add to my plan” and pick ' + FULL[d] + '.</p>';
+    html += w.items.map(function (it, ii) { var ex = BY[it.ex]; if (!ex) return ''; var r = rec(ex, it.sets, whenFor(d)); return '<div class="prow" data-i="' + ii + '"><div class="row" style="width:100%"><a style="flex:1;min-width:140px" href="#/' + (ex.kind === 'stretch' ? 'stretches' : 'workouts') + '/' + ex.id + '">' + esc(ex.name) + '</a><span class="row small">Sets <button class="btn sec sm" data-act="minus" aria-label="Fewer sets">−</button><b>' + it.sets + '</b><button class="btn sec sm" data-act="plus" aria-label="More sets">＋</button></span><button class="btn sec sm" data-act="up" aria-label="Move up">↑</button><button class="btn sec sm" data-act="down" aria-label="Move down">↓</button><button class="btn warn sm" data-act="rm" aria-label="Remove">✕</button></div><div class="small muted">Next: ' + esc(presc(ex, r)) + '</div></div>'; }).join('');
+    html += '<div class="row" style="margin-top:10px">' + (w.items.length ? '<a class="btn" href="#/do/d' + d + '">Start ' + FULL[d] + '</a>' : '') +
+      (w.items.length ? '<select id="copyto" class="btn sec" aria-label="Copy this routine to another day"><option value="">Copy to…</option>' + ORDER.filter(function (k) { return k !== d; }).map(function (k) { return '<option value="' + k + '">' + FULL[k] + '</option>'; }).join('') + '</select><button class="btn warn sm" data-act="clear">Clear ' + FULL[d] + '</button>' : '') + '</div></div>';
+    if (p.saved && p.saved.length) html += '<h2>Saved moves (not on a day yet)</h2>' + p.saved.map(function (it, si) { var ex = BY[it.ex]; if (!ex) return ''; return '<div class="row" style="border-top:1px solid #eef0f2;padding:6px 0" data-s="' + si + '"><span style="flex:1">' + esc(ex.name) + '</span><button class="btn sec sm" data-act="sv">Add to ' + DAYS[d] + '</button><button class="btn warn sm" data-act="srm" aria-label="Remove">✕</button></div>'; }).join('');
+    html += '<label class="field" style="max-width:220px;margin-top:16px">Start date<input type="date" id="pstart" value="' + esc(p.start || '') + '"></label><p class="muted small">The start date and the days you train set the strength forecast on the Tracking page.</p>';
+    main.innerHTML = html;
+    $('#pstart').onchange = function () { p.start = this.value; S.save(); };
+    $('#dlabel').onchange = function () { w.label = this.value.trim().slice(0, 40); S.save(); };
+    var ct = $('#copyto'); if (ct) ct.onchange = function () { if (this.value === '') return; var k = +this.value, t = routine(k), n = 0; w.items.forEach(function (it) { if (!t.items.some(function (x) { return x.ex === it.ex; })) { t.items.push({ ex: it.ex, sets: it.sets }); n++; } }); S.save(); toast(n ? 'Copied ' + n + (n === 1 ? ' move' : ' moves') + ' to ' + FULL[k] + '.' : FULL[k] + ' already has these moves.'); V.plan(d); };
+    main.onclick = function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      var act = b.getAttribute('data-act');
+      if (act === 'sv' || act === 'srm') { var si = +b.closest('[data-s]').getAttribute('data-s'), it0 = p.saved[si]; if (act === 'sv' && !w.items.some(function (x) { return x.ex === it0.ex; })) w.items.push({ ex: it0.ex, sets: it0.sets || 3 }); p.saved.splice(si, 1); S.save(); V.plan(d); return; }
+      if (act === 'clear') { if (!confirm('Take every move off ' + FULL[d] + '? Your logged history stays.')) return; w.items = []; w.label = ''; S.save(); V.plan(d); return; }
+      var row = b.closest('[data-i]'), i = row ? +row.getAttribute('data-i') : -1; if (i < 0) return;
+      if (act === 'minus') w.items[i].sets = Math.max(1, w.items[i].sets - 1);
+      else if (act === 'plus') w.items[i].sets = Math.min(8, w.items[i].sets + 1);
+      else if (act === 'up' && i > 0) w.items.splice(i - 1, 0, w.items.splice(i, 1)[0]);
+      else if (act === 'down' && i < w.items.length - 1) w.items.splice(i + 1, 0, w.items.splice(i, 1)[0]);
+      else if (act === 'rm') w.items.splice(i, 1);
+      else return;
+      S.save(); V.plan(d);
+    };
+  };
+
+  // ---------- tracking ----------
+  function perWeek(id) { var n = 0; st().plan.workouts.forEach(function (w) { if (w.items.some(function (it) { return it.ex === id; })) n += (w.days || []).length; }); return n || 2; }
+  function chartSVG(ex, logs) {
+    var weighted = ex.load === 'weight';
+    var pts = logs.map(function (l) { return { x: E.toDay(l.date), y: weighted ? E.bestE1(l) : Math.max.apply(null, l.sets.map(function (s) { return +s.r || 0; })) }; });
+    var fc = [];
+    if (weighted && pts.length) {
+      var f = E.forecast(pts[0].y, logs[0].date, perWeek(ex.id), Math.max(8, Math.ceil(E.daysBetween(logs[0].date, today()) / 7) + 8), ex, ctxFor(ex));
+      fc = f.map(function (p) { return { x: E.toDay(p.date), y: p.e1 }; });
+    }
+    var all = pts.concat(fc); if (!all.length) return '';
+    var x0 = Math.min.apply(null, all.map(function (p) { return p.x; })), x1 = Math.max.apply(null, all.map(function (p) { return p.x; })) || x0 + 1;
+    var y0 = Math.min.apply(null, all.map(function (p) { return p.y; })) * 0.9, y1 = Math.max.apply(null, all.map(function (p) { return p.y; })) * 1.05 || 1;
+    if (x1 === x0) x1 = x0 + 86400000; if (y1 === y0) y1 = y0 + 1;
+    var W = 600, H = 240, P = 36;
+    var sx = function (x) { return P + (x - x0) / (x1 - x0) * (W - P - 10); }, sy = function (y) { return H - P + 10 - (y - y0) / (y1 - y0) * (H - P - 10); };
+    var line = function (a, cls) { return a.length > 1 ? '<polyline fill="none" ' + cls + ' points="' + a.map(function (p) { return sx(p.x).toFixed(1) + ',' + sy(p.y).toFixed(1); }).join(' ') + '"/>' : ''; };
+    var ticks = ''; for (var k = 0; k <= 3; k++) { var yv = y0 + (y1 - y0) * k / 3; ticks += '<text x="4" y="' + (sy(yv) + 4).toFixed(1) + '" font-size="19" fill="#5f6b76">' + Math.round(yv) + '</text><line x1="' + P + '" x2="' + (W - 10) + '" y1="' + sy(yv).toFixed(1) + '" y2="' + sy(yv).toFixed(1) + '" stroke="#eef0f2"/>'; }
+    return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Progress chart">' + ticks +
+      line(fc, 'stroke="#9fb7cf" stroke-width="2" stroke-dasharray="6 5"') + line(pts, 'stroke="#2f6fb0" stroke-width="3"') +
+      pts.map(function (p) { return '<circle cx="' + sx(p.x).toFixed(1) + '" cy="' + sy(p.y).toFixed(1) + '" r="4.5" fill="#2f6fb0"/>'; }).join('') +
+      '<text x="' + P + '" y="' + (H - 6) + '" font-size="19" fill="#5f6b76">' + esc(niceDate(E.isoDay(x0))) + '</text><text x="' + (W - 10) + '" y="' + (H - 6) + '" font-size="19" fill="#5f6b76" text-anchor="end">' + esc(niceDate(E.isoDay(x1))) + '</text></svg>' +
+      '<p class="muted small">' + (weighted ? 'Solid line: your estimated one-rep strength from each session. Dashed line: a rough guide for steady gains at ' + perWeek(ex.id) + ' sessions a week. It is a guide, not a target; everyone gains at their own pace.' : 'Your best set each session.') + '</p>';
+  }
+  V.progress = function (id) {
+    var logged = {}; st().logs.forEach(function (l) { logged[l.ex] = 1; });
+    var items = Object.keys(logged).map(function (k) { return BY[k]; }).filter(function (e) { return e && e.kind === 'workout'; }).sort(byName);
+    setList(items.length ? listItems(items, 'progress', id, { letters: false }) : '<div class="empty small">Log a workout to see it here.</div>');
+    var main = $('#main'), ex = id && BY[id];
+    var xl = {}; st().logs.forEach(function (l) { if (l.extra) { var o = xl[l.ex] || (xl[l.ex] = { id: l.ex, name: l.name, n: 0, last: '' }); o.n++; if (l.date >= o.last) { o.last = l.date; o.name = l.name || o.name; } } });
+    if (id && /^x-/.test(id)) return extraPage(id);
+    if (!ex) {
+      var xs = Object.keys(xl).map(function (k) { return xl[k]; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+      main.innerHTML = '<h1>Tracking</h1><p class="muted">What to do next time, for each exercise you have logged.</p>' + (items.length ? items.map(function (e) {
+        var r = rec(e); return '<div class="card"><a href="#/progress/' + e.id + '"><b>' + esc(e.name) + '</b></a><div class="' + tipClass(r) + '">' + esc(r.msg) + '</div></div>'; }).join('') : xs.length ? '' : '<div class="empty">Nothing logged yet. Start a workout from Today, or open any exercise and tap “Log it now”.</div>') +
+        (xs.length ? '<h2>Extra workouts</h2><p class="muted small">Workouts you added on the log page. Tap one to see, edit or delete its entries.</p>' + xs.map(function (x) { return '<div class="card"><a href="#/progress/' + encodeURIComponent(x.id) + '"><b>' + esc(x.name) + '</b></a><div class="muted small">' + x.n + (x.n === 1 ? ' entry' : ' entries') + ', last ' + esc(niceDate(x.last)) + '</div></div>'; }).join('') : '');
+      return;
+    }
+    var logs = logsFor(id), r = rec(ex), last = logs[logs.length - 1];
+    var ot = ex.load === 'weight' ? E.onTrack(logs, perWeek(id), today()) : null;
+    main.innerHTML = '<h1>' + esc(ex.name) + '</h1>' +
+      '<div class="card"><div class="stat"><small>Next time</small><span class="big">' + (r.weight != null && ex.load !== 'reps' && ex.load !== 'time' ? esc(fmtW(r.weight, ex)) : '') + '</span>' + (r.target ? ' × ' + r.target + (ex.load === 'time' ? ' s' : ' reps') : '') + (r.sets && r.mode !== 'test' ? ', ' + r.sets + ' sets' : '') + '</div>' +
+      (last ? '<div class="stat"><small>Last time (' + esc(niceDate(last.date)) + ')</small>' + esc(logText(ex, last)) + '</div>' : '') +
+      '<div class="' + tipClass(r) + '">' + esc(r.msg) + '</div><div class="row"><a class="btn" href="#/log/' + id + '">Log it now</a>' + '</div></div>' +
+      (ot ? '<div class="tip ' + (ot.ratio >= 0.97 ? 'up' : '') + '">' + (ot.ratio >= 1.03 ? 'You are ahead of the rough guide. Nice work.' : ot.ratio >= 0.97 ? 'You are right on the rough guide.' : 'You are a little behind the rough guide. That is normal; sleep, food and stress all play a part. Keep logging.') + '</div>' : '') +
+      chartSVG(ex, logs) +
+      '<h2>History</h2>' + logs.slice().reverse().map(function (l) { return '<div class="row small" style="border-bottom:1px solid #eef0f2;padding:6px 0;justify-content:space-between"><span><b>' + esc(niceDate(l.date)) + '</b>' + (l.test ? ' (test)' : '') + (l.off ? ' (felt off)' : '') + ' · ' + esc(logText(ex, l)) + '</span><button class="btn warn sm" data-del="' + l.id + '">Delete</button></div>'; }).join('');
+    main.onclick = function (e) { var d = e.target.getAttribute && e.target.getAttribute('data-del'); if (!d) return; if (!confirm('Delete this entry?')) return; st().logs = st().logs.filter(function (l) { return l.id !== d; }); S.save(); if (window.Sync) Sync.push(); V.progress(id); };
+  };
+
+  // One extra workout's entries: edit the sets of any day, or delete an entry.
+  function extraPage(id) {
+    var main = $('#main'), logs = logsFor(id);
+    if (!logs.length) { main.innerHTML = '<h1>Tracking</h1><div class="empty">No entries for this workout. <a href="#/progress">Back to Tracking</a></div>'; return; }
+    var name = logs[logs.length - 1].name || 'Extra workout';
+    main.innerHTML = '<h1>' + esc(name) + '</h1><p class="muted small">An extra workout you added on the log page. It is not in your plan, so the app does not set weights for it.</p>' +
+      '<h2>History</h2>' + logs.slice().reverse().map(function (l) { return '<div class="xent" data-id="' + l.id + '" style="border-bottom:1px solid #eef0f2;padding:6px 0"><div class="row small" style="justify-content:space-between"><span><b>' + esc(niceDate(l.lateFor || l.date)) + '</b>' + (l.off ? ' (felt off)' : '') + ' · ' + esc(xText(l)) + '</span><span class="row"><button class="btn sec sm" data-act="xedit">Edit</button><button class="btn warn sm" data-act="xdel">Delete</button></span></div><div class="xed"></div></div>'; }).join('') +
+      '<div class="row" style="margin-top:12px"><a class="btn sec" href="#/progress">Back to Tracking</a></div>';
+    function find(b) { var lid = b.closest('.xent').getAttribute('data-id'); return st().logs.filter(function (l) { return l.id === lid; })[0]; }
+    main.onclick = function (e) {
+      if (xTableClick(e)) return;
+      var b = e.target.closest('button[data-act]'); if (!b) return;
+      var act = b.getAttribute('data-act'), l = find(b), ed = $('.xed', b.closest('.xent'));
+      if (!l) return;
+      if (act === 'xdel') { if (!confirm('Delete ' + name + ' from ' + niceDate(l.lateFor || l.date) + '?')) return; st().logs = st().logs.filter(function (x) { return x !== l; }); S.save(); if (window.Sync) Sync.push(); toast('Entry deleted.'); extraPage(id); return; }
+      if (act === 'xedit') { $$('.xed', main).forEach(function (x) { x.innerHTML = ''; }); ed.innerHTML = xTable(l.sets, true) + '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="xsave">Save changes</button><button class="btn sec sm" data-act="xcancel">Cancel</button></div>'; return; }
+      if (act === 'xcancel') { ed.innerHTML = ''; return; }
+      if (act === 'xsave') {
+        var xs = xClean(xSets($('table', ed)));
+        if (!xs.length) { toast('Enter reps for at least one set, or tap Delete.'); return; }
+        l.sets = xs; S.save(); if (window.Sync) Sync.push(); toast('Changes saved.'); extraPage(id);
+      }
     };
   }
 
-  // ---------- Menu: stacked sections, one folds open at a time. Links come from the Lenovo (jobs.links), not from this public repo. ----------
-  var menuOpen = 'dobby';
-  function drawMenu() {
-    var nb = needsList().filter(waitingOnYou).length;
-    var mn = $('#menu'), secs = [{ k: 'dobby', name: 'Dobby', items: [{ name: 'Jobs', href: '#/jobs', n: nb }, { name: 'New scroll', href: '#/new' }, { name: 'Castle', href: '#/talk' }] }];
-    secs.push({ k: 'meals', name: 'Meals', items: [{ name: 'Meal planner', href: '#/meals' }] }, { k: 'budget', name: 'Budget', items: [{ name: 'Budget', href: '#/budget' }] }, { k: 'workout', name: 'Workout', items: [{ name: 'Workout', href: '#/workout' }] });
-    secs.push({ k: 'more', name: 'More apps', items: [{ name: 'VibeCam', soon: 1 }, { name: 'Shop Helper', soon: 1 }] });
-    mn.innerHTML = secs.map(function (s) {
-      var on = s.k === menuOpen;
-      return '<div class="ms' + (on ? ' on' : '') + '"><button type="button" class="mh" data-k="' + esc(s.k) + '" aria-expanded="' + on + '">' + esc(s.name) + '<i aria-hidden="true"></i></button><div class="mbody"><div>' +
-        s.items.map(function (it) { if (it.soon) return '<div class="soon"><span>' + esc(it.name) + '</span><em>Coming soon</em></div>'; return '<a href="' + esc(it.href) + '"' + (it.ext ? ' target="_blank" rel="noopener"' : '') + '>' + esc(it.name) + (it.n ? '<b class="cnt">' + it.n + '</b>' : '') + '</a>'; }).join('') +
-        (s.note ? '<p class="small">' + esc(s.note) + '</p>' : '') + '</div></div></div>';
-    }).join('');
+  // ---------- food: weigh-ins, calorie and protein targets, and the meal planner link ----------
+  var FD = window.Food;
+  var MALE = S.who() === 'drew'; // Drew's profile: men's formulas, no breastfeeding question, no meal planner link
+  function fmtKg(kg) { var u = units(), v = FD.fromKg(kg, u); return (Math.round(v * 10) / 10) + ' ' + u; }
+  function isWeighted(id) { return !!BY[id] && BY[id].load === 'weight'; }
+  function foodPlan() {
+    var s = st(), f = s.food;
+    if (!f.goal || (!MALE && !f.bf)) return null;
+    var stg = FD.strength(s.logs, today(), E.bestE1, isWeighted);
+    return FD.plan(f, s.profile, s.weighins, today(), { units: units(), strength: stg, sex: MALE ? 'm' : 'f', own: MALE ? f.own : 0 });
   }
-  // the menu is a drawer that slides in from the left over a dim scrim (ticket 2209); closed = inert, off screen
-  function menuOn() { return document.body.classList.contains('menuon'); }
-  function menu(show) {
-    var mn = $('#menu'), b = $('#mb'); if (show == null) show = !menuOn();
-    if (show) { drawMenu(); mn.hidden = false; void mn.offsetWidth; }
-    mn.inert = !show; mn.setAttribute('aria-hidden', String(!show)); b.setAttribute('aria-expanded', String(show)); document.body.classList.toggle('menuon', show);
+  // The weekly nudge from the weight trend, at most once every 7 days.
+  function foodWeekly() {
+    var s = st(), f = s.food, pl = foodPlan(); if (!pl || !pl.ok || pl.own) return false;
+    var since = f.since || '', wi = s.weighins.filter(function (x) { return x.date >= since; });
+    var w = FD.weekly(f, pl, FD.trend(wi, today()), today()); if (!w) return false;
+    var changed = w.adj !== (+f.adj || 0);
+    f.adj = w.adj; f.adjOn = w.adjOn; f.note = w.note; S.save(); return changed;
   }
-  $('#mb').onclick = function () { buzz(); menu(); };
-  $('#scrim').onclick = function () { menu(false); };
-  $('#menu').onclick = function (e) {
-    var h = e.target.closest('.mh');
-    if (h) { var k = h.getAttribute('data-k'); menuOpen = menuOpen === k ? '' : k; $('#menu').querySelectorAll('.ms').forEach(function (s) { var on = s.querySelector('.mh').getAttribute('data-k') === menuOpen; s.classList.toggle('on', on); s.querySelector('.mh').setAttribute('aria-expanded', String(on)); }); buzz(); return; }
-    if (e.target.closest('a')) { buzz(); menu(false); }
+  if (window.FitLink) FitLink.setCompute(function () { var pl = foodPlan(); return pl && pl.ok ? FD.forPlanner(pl, today()) : null; });
+  function sendPlanner() { if (window.FitLink) FitLink.send(false); }
+  var SHARED_PART = 4400 / 14; // calories in one of the planner's 7 parts of half a dinner (batches run 4,000 to 4,800)
+  V.food = function () {
+    setList(null);
+    var s = st(), f = s.food, p = s.profile, main = $('#main'), u = units(), td = today();
+    if (foodWeekly()) sendPlanner();
+    var pl = foodPlan(), tr = FD.trend(s.weighins, td);
+    var html = '<h1>Food</h1><p class="muted">Daily calories and protein, worked out on this phone from your weigh-ins and your lifts with fixed, published formulas.' + (MALE ? '' : ' The meal planner can size your dinners from them.') + '</p>' +
+      '<p class="safety">These are general guidelines, not medical advice. If your doctor' + (MALE ? '' : ', midwife') + ' or a dietitian has told you something different, go with them.</p>';
+    // today's numbers
+    html += '<h2>Your numbers</h2><div class="card">';
+    if (!f.goal || (!MALE && !f.bf)) html += '<p><b>Answer the questions under “Your goal” below</b> to see your numbers.</p>';
+    else if (!pl.ok) html += pl.warn.map(function (w) { return '<p>' + esc(w) + '</p>'; }).join('');
+    else {
+      var parts = Math.round(2 * Math.max(0.6, Math.min(1.15, pl.target / pl.maint)) * 4) / 4, shared = Math.round(SHARED_PART * 2 * parts / 10) * 10, rest = pl.target - shared;
+      html += '<div class="stat"><small>Eat about</small><span class="big">' + pl.target.toLocaleString() + '</span> calories a day</div>' +
+        '<div class="stat"><small>Protein</small><span class="big">' + pl.protein + ' g</span> a day or more</div>' +
+        '<p class="small">To keep your weight you\'d eat about ' + pl.maint.toLocaleString() + '.' + (MALE ? '' : ' Dinner and lunch from the meal planner come to about ' + shared.toLocaleString() + ', which leaves about ' + Math.max(0, rest).toLocaleString() + ' for breakfast and snacks.') + '</p>';
+      if (pl.pace > 0) {
+        html += '<p>Pace: about ' + fmtKg(pl.pace) + ' a week.' + (pl.weeksToNotice ? ' You\'d likely notice a difference in about <b>' + pl.weeksToNotice + ' weeks</b> (about ' + fmtKg(pl.noticeKg) + ').' : '') + '</p>';
+        if (pl.realistic === false) html += '<div class="tip down">' + esc(f.weeks) + ' weeks would need losing faster than is safe' + (!MALE && f.bf !== 'no' ? ' while breastfeeding' : '') + ', so the plan uses the safe pace instead.</div>';
+      }
+      pl.msgs.forEach(function (m) { html += '<div class="tip">' + esc(m) + '</div>'; });
+      if (f.note) html += '<p class="small muted">This week: ' + esc(f.note) + '</p>';
+    }
+    html += '<p class="small muted">' + (tr == null ? 'The plan checks your weight trend once you have 4 weigh-ins over at least 10 days.' : 'Weight trend over 3 weeks: ' + (Math.abs(tr) < 0.02 ? 'steady' : (tr < 0 ? 'losing ' : 'gaining ') + fmtKg(Math.abs(tr)) + ' a week') + '.') + '</p></div>';
+    // weigh-in
+    var last = s.weighins.slice(-8).reverse();
+    html += '<h2>Weigh in</h2><div class="card"><div class="row"><label class="field" style="max-width:170px">Weight (' + u + ')<input id="wiW" inputmode="decimal"></label><label class="field" style="max-width:190px">Date<input id="wiD" type="date" value="' + td + '" max="' + td + '"></label></div><button class="btn" id="wiSave">Save weigh-in</button>' +
+      '<p class="muted small">Weigh in the morning, after the bathroom and before eating. Two or three times a week is plenty. Day-to-day swings are mostly water, so the plan goes by the trend.</p>' +
+      (last.length ? last.map(function (x) { return '<div class="row small" style="justify-content:space-between;border-bottom:1px solid #eef0f2;padding:6px 0"><span><b>' + esc(niceDate(x.date)) + '</b> · ' + esc(fmtKg(x.kg)) + '</span><button class="btn warn sm" data-wdel="' + x.date + '">Delete</button></div>'; }).join('') : '') + '</div>';
+    // goal
+    var opt = function (obj, cur) { return Object.keys(obj).map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + esc(typeof obj[k] === 'string' ? obj[k] : obj[k].name) + '</option>'; }).join(''); };
+    html += '<h2>Your goal</h2><div class="card">' +
+      '<label class="field">What are you working toward?<select id="fgGoal"><option value="">Choose one</option>' + opt(FD.GOALS, f.goal) + '</select></label>' +
+      '<label class="field">How many weeks until you\'d like to notice a difference? (optional)<input id="fgWeeks" inputmode="numeric" value="' + esc(f.weeks) + '" placeholder="e.g. 12"></label>' +
+      '<label class="field">Goal weight in ' + u + ' (optional)<input id="fgGoalW" inputmode="decimal" value="' + esc(f.goalKg ? Math.round(FD.fromKg(+f.goalKg, u) * 10) / 10 : '') + '"></label>' +
+      '<label class="field">Outside your workouts, how active are your days?<select id="fgAct">' + opt(FD.TIERS, f.activity || 'low') + '</select></label>' +
+      (MALE ? '<label class="field">Your own daily calorie target (optional, e.g. the one in the meal planner)<input id="fgOwn" inputmode="numeric" value="' + esc(f.own || '') + '" placeholder="e.g. 2800"></label>'
+        : '<label class="field">Are you breastfeeding?<select id="fgBf"><option value="">Choose one</option>' + opt(FD.BF, f.bf) + '</select></label>') +
+      '<p class="muted small">Uses the height and age in Settings (now: ' + (FD.parseHeight(p.height) ? esc(p.height) : 'no height') + ', ' + (p.age ? esc(p.age) + ' years' : 'no age') + '). Set up for a ' + (MALE ? 'man' : 'woman') + ', 19 or older.</p>' +
+      '<button class="btn" id="fgSave">Save goal</button></div>';
+    // planner link (Misty only: the planner sizes her share of dinner from these numbers)
+    if (MALE) html += '<h2>Meal planner</h2><div class="card"><p class="muted small">Your daily calories and protein go to the meal planner each time this opens, so your dinner portions follow them. Only the numbers go, never your weight.</p><p class="small" id="fitStat">' + esc(f.linkStatus || '') + '</p></div>';
+    else html += '<h2>Meal planner link</h2><div class="card"><p class="muted small">Sends only your calorie target, usual calories and protein goal to the family meal planner after each weigh-in, never your weight. Drew can send you a setup link that fills in the address.</p>' +
+      '<label class="field">Meal planner web address<input id="flU" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(s.settings.fitUrl) + '"></label>' +
+      '<label class="field">Password (only if the planner has one)<input id="flK" type="password" value="' + esc(s.settings.fitKey) + '"></label>' +
+      '<div class="row"><button class="btn sec" id="flSave">Save and test</button><button class="btn sec" id="flSend">Send now</button></div><p class="small" id="fitStat">' + esc(f.linkStatus || '') + '</p></div>';
+    main.innerHTML = html;
+    $('#wiSave').onclick = function () {
+      var kg = FD.toKg($('#wiW').value, u), d = $('#wiD').value || td;
+      if (!kg || kg < 25 || kg > 250) { toast('Type your weight in ' + u + '.'); return; }
+      if (d > td) d = td;
+      s.weighins = s.weighins.filter(function (x) { return x.date !== d; }).concat([{ date: d, kg: Math.round(kg * 100) / 100 }]).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+      S.save(); foodWeekly(); if (window.Sync) Sync.push(); sendPlanner(); toast('Weigh-in saved.'); V.food();
+    };
+    main.onclick = function (e) {
+      var d = e.target.getAttribute && e.target.getAttribute('data-wdel'); if (!d) return;
+      if (!confirm('Delete this weigh-in?')) return;
+      s.weighins = s.weighins.filter(function (x) { return x.date !== d; }); S.save(); if (window.Sync) Sync.push(); sendPlanner(); V.food();
+    };
+    $('#fgSave').onclick = function () {
+      var g = $('#fgGoal').value, bf = MALE ? '' : $('#fgBf').value;
+      if (!g || (!MALE && !bf)) { toast(MALE ? 'Please choose what you\'re working toward.' : 'Please answer what you\'re working toward and the breastfeeding question.'); return; }
+      var own = MALE ? $('#fgOwn').value.replace(/[,\s]/g, '') : '';
+      if (own && !(+own >= 1000 && +own <= 6000)) { toast('Type your own target as calories a day, like 2800, or leave it blank.'); return; }
+      var wk = $('#fgWeeks').value.trim(), gw = $('#fgGoalW').value.trim();
+      if (wk && !(+wk >= 1 && +wk <= 104)) { toast('Weeks should be a number from 1 to 104, or blank.'); return; }
+      var gkg = gw ? FD.toKg(gw, u) : '';
+      if (gw && !(gkg > 25 && gkg < 250)) { toast('Type the goal weight in ' + u + ', or leave it blank.'); return; }
+      var reset = g !== f.goal || bf !== f.bf || $('#fgAct').value !== f.activity || (MALE && own !== String(f.own || ''));
+      Object.assign(f, { goal: g, weeks: wk, goalKg: gkg ? Math.round(gkg * 100) / 100 : '', activity: $('#fgAct').value, bf: bf });
+      if (MALE) f.own = own;
+      if (reset) { f.adj = 0; f.adjOn = ''; f.note = ''; f.since = td; }
+      S.save(); if (window.Sync) Sync.push(); sendPlanner(); toast('Goal saved.'); V.food();
+    };
+    if (MALE) return;
+    $('#flSave').onclick = function () {
+      var url = $('#flU').value.trim(), key = $('#flK').value;
+      if (url && !FitLink.okUrl(url)) { $('#fitStat').textContent = 'That does not look like the meal planner\'s address (it should end in /exec).'; return; }
+      s.settings.fitUrl = url; s.settings.fitKey = key; S.save();
+      if (!url) { $('#fitStat').textContent = 'The meal planner link is off.'; return; }
+      $('#fitStat').textContent = 'Testing…';
+      FitLink.test(url, key).then(function (j) { $('#fitStat').textContent = j && j.ok ? 'Connected. Sending your numbers…' : 'The meal planner said: ' + (j && j.error || 'no answer'); if (j && j.ok) FitLink.send(true); })
+        .catch(function () { $('#fitStat').textContent = 'Could not reach the meal planner. Check the address.'; });
+    };
+    $('#flSend').onclick = function () { $('#fitStat').textContent = 'Sending…'; FitLink.send(true).then(function (ok) { if (!ok && !foodPlan()) $('#fitStat').textContent = 'Set your goal first.'; }); };
   };
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menuOn()) menu(false); });
 
-  // ---------- Meals, Budget, Workout: frames (ticket 2121). The planner link arrives from the Lenovo in jobs.links (entry with "exec"); nothing private lives in this repo. ----------
-  var FRAMES = { meals: 1, budget: 1, workout: 1 };
-  function planner() { var l = ((jobs && jobs.links) || []).filter(function (x) { return x && x.exec && /^https:\/\/script\.google\.com\//.test(x.exec); })[0]; return l ? { exec: l.exec, url: l.url || l.exec } : null; }
-  function tod() { var h = new Date().getHours(); return h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'noon' : h >= 17 && h < 23 ? 'night' : 'midnight'; }
-  function frameSrc(which) {
-    var pl = planner();
-    if (which === 'workout') return '../workouts/index.html?owner=drew&embed=1' + (pl ? '&fit=' + encodeURIComponent(pl.exec) : '') + '&t=' + Date.now() + '#/today';
-    return pl ? pl.exec + (pl.exec.indexOf('?') < 0 ? '?' : '&') + 'embed=1&tab=' + which + '&tod=' + tod() + '&t=' + Date.now() : '';
-  }
-  function framePage(which) {
-    var name = { meals: 'Meals', budget: 'Budget', workout: 'Workout' }[which], pl = planner(), m = $('#main');
-    if (which !== 'workout' && !pl) { m.innerHTML = '<div class="card">Links load once linked.</div>'; return; }
-    m.innerHTML = '<iframe class="wframe" id="wf" title="' + name + '" src="' + esc(frameSrc(which)) + '"></iframe>' + (which !== 'workout' ? '<a class="obrowser" target="_blank" rel="noopener" href="' + esc(pl.url) + '">Open in browser</a>' : '');
-  }
-  // every app open and return: the open frame gets fresh numbers; otherwise Workout loads once in a hidden frame so it sends its numbers to the planner
-  function refreshFrames() {
-    if (!DobbyLink.key()) return;
-    if (FRAMES[page]) { var f = $('#wf'); if (f) f.src = frameSrc(page); return; }
-    if (!planner()) return;
-    var old = $('#wkbg'); if (old) old.remove();
-    var b = document.createElement('iframe'); b.id = 'wkbg'; b.setAttribute('aria-hidden', 'true'); b.tabIndex = -1; b.src = frameSrc('workout'); document.body.appendChild(b);
-    setTimeout(function () { if (b.parentNode) b.remove(); }, 20000);
-  }
-  // ---------- messages from Dobby ----------
-  DobbyLink.on(function (m) {
-    if (m.t === '_up' || m.t === '_down') { $('#dot').className = m.t === '_up' ? 'on' : ''; return; }
-    if (m.re) delete waiting[m.re];
-    if (m.t === 'scroll') { var w = scrollWait[m.re]; delete scrollWait[m.re]; if (w) w({ text: m.text }); return; }
-    if (m.t === 'tell') { if (m.id && m.text) { (tells[m.id] = tells[m.id] || []).push({ w: 'dob', x: m.text }); saveTells(); if (sch) sch.refresh(); else toast('Dobby says: ' + String(m.text).slice(0, 80)); } return; }
-    if (m.t === 'reply' || m.t === 'err' || m.t === 'made') { chat.push({ w: 'dob', x: m.text, ticket: m.ticket || null }); saveChat(); if (m.t !== 'reply') toast(m.text); }
-    if (m.t === 'jobs') {
-      if (m.same) { if (!jobs || jobs.h !== m.same) { askJobs(true).catch(function () {}); return; } jobs.at = m.at || Date.now(); if (m.misty) jobs.misty = m.misty; }
-      else jobs = m;
-      try { localStorage.setItem(JOBS, JSON.stringify(jobs)); } catch (e) {}
-      mistyCard(); drawMenu();
+  // setup link from Drew: #/link/<planner address>. Saves the address, opens Food and tests the link.
+  V.link = function (u) {
+    var s = st();
+    if (!window.FitLink || !FitLink.okUrl(u || '')) { toast(ME.askAgain); location.replace('#/food'); return; }
+    s.settings.fitUrl = u; s.food.linkStatus = 'Testing the meal planner link…'; S.save();
+    location.replace('#/food');
+    FitLink.test(u, s.settings.fitKey).then(function (j) {
+      if (j && j.ok) { FitLink.setStatus(foodPlan() ? 'Connected. Sending your numbers…' : 'Connected. Answer the goal questions below and your numbers go to the meal planner.'); toast('Meal planner linked.'); FitLink.send(true); }
+      else FitLink.setStatus('The meal planner said: ' + (j && j.error || 'no answer'));
+      S.save();
+    }).catch(function () { FitLink.setStatus('Could not reach the meal planner yet. Open the Food page again when you have signal.'); S.save(); });
+  };
+
+  // ---------- settings ----------
+  V.settings = function () {
+    setList(null);
+    var s = st(), q = s.eq, p = s.profile, main = $('#main');
+    var plates = (q.barbell && q.barbell.plates || []).map(function (x) { return x.w + 'x' + x.pairs; }).join(', ');
+    main.innerHTML = '<h1>Settings</h1>' +
+      '<h2>About you</h2><p class="muted small">Only used to suggest a light first test weight.</p><div class="grid2"><label class="field">Body weight<input id="sw" inputmode="decimal" value="' + esc(p.weight) + '"></label><label class="field">Height<input id="sh" value="' + esc(p.height) + '"></label><label class="field">Age<input id="sa" inputmode="numeric" value="' + esc(p.age) + '"></label><label class="field">Experience<select id="sx"><option value="new">New to lifting</option><option value="some">Some</option><option value="regular">Lift regularly</option></select></label></div>' +
+      '<label class="field" style="max-width:160px">Units<select id="su"><option value="lb">lb</option><option value="kg">kg</option></select></label>' +
+      '<h2>Your equipment</h2><p class="muted small">So the next weight is one you can actually pick up. Leave blank what you don\'t use.</p>' +
+      '<label class="field">Dumbbells (comma list)<input id="ed" value="' + esc((q.dumbbells || []).join(', ')) + '" placeholder="5, 8, 10, 12, 15, 20, 25"></label>' +
+      '<div class="grid2"><label class="field">Barbell bar weight<input id="ebb" inputmode="decimal" value="' + esc(q.barbell ? q.barbell.bar : '') + '" placeholder="45"></label><label class="field">Plates: weight x pairs<input id="ebp" value="' + esc(plates) + '" placeholder="2.5x1, 5x2, 10x1, 25x1"></label></div>' +
+      '<div class="grid2"><label class="field">Machine: lightest<input id="emm" inputmode="decimal" value="' + esc(q.machine ? q.machine.min : '') + '" placeholder="10"></label><label class="field">Machine: step<input id="ems" inputmode="decimal" value="' + esc(q.machine ? q.machine.step : '') + '" placeholder="10"></label>' +
+      '<label class="field">Cable: lightest<input id="ecm" inputmode="decimal" value="' + esc(q.cable ? q.cable.min : '') + '" placeholder="5"></label><label class="field">Cable: step<input id="ecs" inputmode="decimal" value="' + esc(q.cable ? q.cable.step : '') + '" placeholder="5"></label></div>' +
+      '<label class="field">Single weight plates (comma list)<input id="ep" value="' + esc((q.plates || []).join(', ')) + '" placeholder="10, 25"></label>' +
+      '<label class="field">Bands, lightest first (comma list)<input id="eb" value="' + esc((q.bands || []).join(', ')) + '" placeholder="Yellow, Red, Green, Blue"></label>' +
+      '<h2>Screen</h2><label class="field" style="max-width:260px">Width of the left list (wide screens; on a phone the list folds under a button)<select id="lw"><option value="20">20% of the screen</option><option value="30">30%</option><option value="40">40%</option></select></label>' +
+      '<button class="btn" id="saveS">Save settings</button>' +
+      '<h2>Google Sheet copy</h2><div id="syncBox"></div>' +
+      '<h2>Backup</h2><p class="muted small">Save a backup of ' + esc(S.name()) + '\'s profile, or load one to move to a new phone.</p><div class="row"><button class="btn sec" id="exp">Save backup file</button><label class="btn sec">Load backup file<input type="file" id="imp" accept=".json,application/json" hidden></label></div>' +
+      '<h2>Safety</h2><p class="safety">Stop if it hurts, and check your form. If you have a health condition or an injury, check with your doctor before starting. This app is a general fitness tool and gives no medical advice. The weight suggestions come from simple, fixed rules, not from a coach or a doctor.</p>' +
+      '<details class="fold"><summary><h2>Credits and licenses</h2></summary><ul class="small">' +
+      '<li>Strength exercise pictures and steps: Everkinetic open exercise data by Greg Priday and contributors (everkinetic.com), licensed CC BY-SA 4.0. Pictures were resized and reduced to 16 shades; names lightly cleaned up. Full license notes are in LICENSES.txt.</li>' +
+      '<li>Front and back body map outlines: react-body-highlighter by GV79, MIT License (© 2020 GV79). Hip flexor, IT band and rotator cuff shapes were added for this app.</li>' +
+      '<li>Stretch and beginner move drawings, their steps, the muscle descriptions, the 3D body and the weight math: made for this app.</li>' +
+      (window.Body3D && Body3D.credit ? '<li>' + esc(Body3D.credit) + '</li>' : '') +
+      '<li>Strength estimate: the Epley formula (a long-published public formula).</li></ul><p class="small"><a href="LICENSES.txt">Read the full license notes</a></p></details>' +
+      '<h2>Start over</h2><button class="btn warn" id="wipe">Erase ' + esc(S.name()) + '\'s data</button>' +
+      '<p class="muted small">Version <span data-app-version></span></p>';
+    $('#sx').value = p.experience || 'some'; $('#su').value = units(); $('#lw').value = String(s.settings.listWidth || 20);
+    function numOrNull(v) { var n = parseFloat(v); return n > 0 ? n : null; }
+    $('#saveS').onclick = function () {
+      Object.assign(p, { weight: $('#sw').value.trim(), height: $('#sh').value.trim(), age: $('#sa').value.trim(), experience: $('#sx').value });
+      s.settings.units = $('#su').value; s.settings.listWidth = +$('#lw').value;
+      q.dumbbells = nums($('#ed').value); q.plates = nums($('#ep').value);
+      q.bands = $('#eb').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      var bar = numOrNull($('#ebb').value);
+      q.barbell = bar ? { bar: bar, plates: $('#ebp').value.split(',').map(function (x) { var m = x.trim().match(/^([\d.]+)\s*[x×*]\s*(\d+)$/i) || x.trim().match(/^([\d.]+)$/); return m ? { w: parseFloat(m[1]), pairs: m[2] ? +m[2] : 1 } : null; }).filter(function (x) { return x && x.w > 0; }) } : null;
+      var mm = numOrNull($('#emm').value), ms = numOrNull($('#ems').value), cm = numOrNull($('#ecm').value), cs = numOrNull($('#ecs').value);
+      q.machine = mm || ms ? { min: mm || ms, step: ms || mm } : null;
+      q.cable = cm || cs ? { min: cm || cs, step: cs || cm } : null;
+      S.save(); setWidth(); toast('Settings saved.');
+    };
+    $('#exp').onclick = function () {
+      var blob = new Blob([JSON.stringify(st(), null, 1)], { type: 'application/json' }), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'workouts-backup-' + S.who() + '-' + today() + '.json'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    };
+    $('#imp').onchange = function () {
+      var f = this.files[0]; if (!f) return;
+      var rd = new FileReader(); rd.onload = function () {
+        var o; try { o = JSON.parse(rd.result); } catch (e) { alert('That file is not a backup from this app.'); return; }
+        if (!S.validate(o)) { alert('That file is not a backup from this app.'); return; }
+        if (!confirm('Replace everything in ' + S.name() + '\'s profile with this backup (' + o.logs.length + ' entries)?')) return;
+        S.replace(o); toast('Backup loaded.'); route();
+      }; rd.readAsText(f);
+    };
+    $('#wipe').onclick = function () { if (confirm('Erase all of ' + S.name() + '\'s workouts, plans and settings on this phone? This cannot be undone unless you saved a backup.') && confirm('Are you sure?')) { S.reset(); route(); } };
+    if (window.Sync) Sync.renderSettings($('#syncBox')); else $('#syncBox').innerHTML = '<p class="muted small">Not available.</p>';
+  };
+
+  // ---------- Dobby: chat with the helper on the family PC (dobby.js does the work) ----------
+  // Meals and Budget tabs: the same meal planner and budget page (same Budget sheet data, nothing built twice), opened inside the app
+  // in Dobby's colors. The web address is the meal planner link already saved on this phone (Food page setup), never in this public code.
+  function plannerUrl() { return st().settings.fitUrl || ''; }
+  var fr = null;   // the frame showing now: { el, which, sec, url, at, ready, src, origin, dirty, t }
+  function okSec(which, sec) { return secOf(which, sec) ? sec : SECS[which].def; }
+  function tabPage(which, sec) {
+    setList(null);
+    sec = okSec(which, sec);
+    var u = plannerUrl(), name = secOf(which, sec)[2];
+    var f = $('#tabF');
+    if (f && fr && fr.el === f) { goSec(which, sec); return; }
+    fr = null;
+    if (!u || !window.FitLink || !FitLink.okUrl(u)) {
+      $('#main').innerHTML = '<div class="tabwrap"><div class="card tabmiss"><h2>' + name + '</h2><p>' + esc(ME.tabMiss) + '</p>' +
+        '<label class="field">Meal planner web address<input id="tabU" placeholder="https://script.google.com/macros/s/…/exec"></label><button type="button" id="tabSave">Save</button></div></div>';
+      $('#tabSave').onclick = function () { var v = $('#tabU').value.trim(); if (!window.FitLink || !FitLink.okUrl(v)) { toast('That is not a meal planner link.'); return; } st().settings.fitUrl = v; S.save(); route(); };
+      return;
     }
-    if (m.t === 'wrongkey' && !DobbyLink.mine(m.re)) return;   // an old one replayed from the last 12 h (fresh install): not about this phone
-    if (m.t === 'wrongkey') { $('#main').innerHTML = '<div class="card">This phone\'s Dobby holds Misty\'s link, sir, not yours. Open your own Dobby install link once to fix it.</div>'; return; }
-    route(true);
+    $('#main').innerHTML = '<div class="tabwrap"><div class="tabload" id="tabLoad">Dobby is opening ' + esc(name) + '…</div><iframe class="tabframe" id="tabF"></iframe></div>';
+    fr = { el: $('#tabF'), url: u };
+    loadSec(which, sec);
+    $('#tabF').onload = function () { var l = $('#tabLoad'); if (l) l.remove(); };
+    if (!navigator.onLine) $('#tabLoad').textContent = name + ' needs signal. Dobby will open it when the phone is back online.';
+  }
+  // &t= is the open time: the frame is loaded again (new t) each time the app opens or comes back, so the planner shows fresh numbers.
+  function loadSec(which, sec) {
+    clearTimeout(fr.t);
+    fr.which = which; fr.sec = sec; fr.at = Date.now(); fr.ready = fr.dirty = false; fr.src = null;
+    fr.el.title = secOf(which, sec)[2];
+    fr.el.src = fr.url + (fr.url.indexOf('?') < 0 ? '?' : '&') + 'embed=1&tab=' + which + '&sec=' + sec + '&tod=' + tod() + '&t=' + fr.at;
+  }
+  // Another section: ask the open frame to switch. It answers {dobby:'sec'}; no answer in 1.5 s: load it fresh.
+  function goSec(which, sec) {
+    if (fr.which === which && fr.sec === sec) return;
+    if (!fr.ready) return loadSec(which, sec);
+    var me = fr; clearTimeout(fr.t);
+    fr.want = which + '/' + sec;
+    try { fr.src.postMessage({ dobby: 'go', tab: which, sec: sec }, fr.origin); } catch (e) { return loadSec(which, sec); }
+    fr.t = setTimeout(function () { if (fr === me && document.contains(me.el)) loadSec(which, sec); }, 1500);
+  }
+  // Only the planner frame may talk to the app, and only with these words: ready, sec, dirty.
+  window.addEventListener('message', function (e) {
+    var d = e.data, f = $('#tabF'), w = e.source, i;
+    if (!f || !fr || fr.el !== f || !d || typeof d !== 'object' || !/^(ready|sec|dirty)$/.test(d.dobby)) return;
+    if (!/^https:\/\/([\w-]+\.)*googleusercontent\.com$/.test(e.origin) && e.origin !== 'https://script.google.com') return;
+    for (i = 0; i < 5 && w && w !== f.contentWindow; i++) { if (w === w.parent) return; w = w.parent; }   // Google wraps the page in frames of its own
+    if (w !== f.contentWindow) return;
+    if (d.dobby === 'dirty') { fr.dirty = !!d.on; return; }
+    if (!secOf(d.tab, d.sec)) return;
+    if (d.dobby === 'ready') { fr.ready = true; fr.src = e.source; fr.origin = e.origin; }
+    else if (fr.want && fr.want !== d.tab + '/' + d.sec) return;   // an older answer: a newer switch is on its way
+    clearTimeout(fr.t); fr.want = '';
+    if (fr.which === d.tab && fr.sec === d.sec && location.hash === '#/' + d.tab + '/' + d.sec) return;
+    fr.which = d.tab; fr.sec = d.sec; fr.el.title = secOf(d.tab, d.sec)[2];
+    history.replaceState(null, '', '#/' + d.tab + '/' + d.sec);
+    renderRail(d.tab + '/' + d.sec);
   });
-
-  // ---------- pages ----------
-  function route(soft) {
-    var h = location.hash.replace(/^#\/?/, '');
-    var k = h.match(/^key\/([A-Za-z0-9_-]{40,})$/);
-    if (k) { if (k[1] !== DobbyLink.key()) { jobs = null; try { localStorage.removeItem(JOBS); } catch (e) {} } DobbyLink.setKey(k[1]); history.replaceState(null, '', location.pathname + '#/talk'); DobbyLink.start().then(function () { askJobs(true).catch(function () {}); }); toast('Linked to Dobby.'); h = 'talk'; }
-    if (!DobbyLink.key()) { $('#main').innerHTML = '<div class="card">Open the install link from the Lenovo once to link this phone.</div>'; return; }
-    // ping links: #/jobs/<id> (tap) and #/answer/<id>/<ship|change|look> (buttons) open the Jobs screen at that card
-    var an = h.match(/^answer\/([A-Za-z0-9_-]{10,80})\/(ship|change|look)$/), jf = h.match(/^jobs\/([A-Za-z0-9_-]{10,80})$/);
-    if (!soft && (an || jf)) {
-      J.focus = (an || jf)[1]; J.tab = ''; J.pre = an ? an[2] : '';
-      if (an) { J.pin = an[1]; if (an[2] === 'change' && J.change[an[1]] == null) J.change[an[1]] = ''; }
-      history.replaceState(null, '', location.pathname + '#/jobs');
-    }
-    if (an || jf) h = 'jobs';
-    var p = /^(talk|jobs|new|meals|budget|workout)$/.test(h) ? h : 'talk';
-    $('#home').hidden = p === 'talk'; if (!soft && menuOn()) menu(false);
-    $('#ttl').textContent = { talk: 'Dobby', jobs: 'Jobs', new: 'New scroll', meals: 'Meals', budget: 'Budget', workout: 'Workout' }[p];
-    if (soft && p === page && (p === 'new' || (p === 'jobs' && document.activeElement && document.activeElement.classList.contains('chg')))) return;   // don't wipe half-typed words
-    if (soft && p === 'talk' && page === 'talk') { drawLog(); return; }
-    if (soft && p === page && FRAMES[p] && $('#wf')) return;   // never reload a frame because a message arrived
-    var moved = p !== page || !soft; page = p;
-    document.body.classList.toggle('talkmode', p === 'talk'); document.body.classList.toggle('framemode', !!FRAMES[p]);
-    if (p !== 'talk') dropTalk();
-    ({ talk: talk, jobs: jobsPage, new: newPage, meals: function () { framePage('meals'); }, budget: function () { framePage('budget'); }, workout: function () { framePage('workout'); } })[p]();
-    // slide the new page in (CSS keyframe on transform/opacity; not View Transitions, which swallow taps)
-    if (moved) { var mn = $('#main'); mn.classList.remove('enter'); void mn.offsetWidth; mn.classList.add('enter'); clearTimeout(route.k); route.k = setTimeout(function () { mn.classList.remove('enter'); }, 260); }
+  V.meals = function (sec) { tabPage('meals', sec); };
+  V.budget = function (sec) { tabPage('budget', sec); };
+  if (JOBS) {   // the job box pages (jobs-page.js)
+    V.jobs = function (id) { setList(null); DobbyJobs.page(id); };
+    V['new'] = function () { setList(null); DobbyJobs.newPage(); };
+    V.answer = function (id, say) { setList(null); DobbyJobs.answer(id, say); };
   }
-  window.addEventListener('hashchange', function () { route(false); });
-  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#home')) buzz(); }, true);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshFrames(); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && DobbyLink.ready() && Date.now() - jobsAsked > 30000) askJobs().catch(function () {}); });
-  setInterval(function () { if (!document.hidden && DobbyLink.ready()) askJobs().catch(function () {}); }, 300000);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
-  if (jobs) mistyCard();
-  if (DobbyLink.key()) DobbyLink.start().then(function () { askJobs().catch(function () {}); });
-  route(false);
-  refreshFrames();   // cold open counts as an open: Workout sends today's numbers to the planner (ticket 2121)
+  // Dobby's colors follow the phone's clock: morning 5-11, noon 11-17, night 17-23, midnight 23-5.
+  function tod() { var h = new Date().getHours(); return h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'noon' : h >= 17 && h < 23 ? 'night' : 'midnight'; }
+  function setTod() { var t = tod(); if (document.documentElement.dataset.tod !== t) document.documentElement.dataset.tod = t; }
+  setTod(); setInterval(setTod, 300000);
+  window.DobbyTod = tod;
+  V.dobby = function () { setList(null); if (window.DobbyPage) DobbyPage.render($('#main'), toast); else $('#main').innerHTML = '<p class="muted">Dobby did not load. Check your signal.</p>'; };
+  // install link: #/key/<key> links this phone to Dobby, then opens the Dobby page
+  V.key = function (k) { if (window.DobbyPage && /^[A-Za-z0-9_-]{40,}$/.test(k || '')) { DobbyPage.link(k); toast('Linked to Dobby.'); } location.replace('#/dobby'); };
+
+  // ---------- router ----------
+  function go(h) { location.hash = '#/' + h; }
+  function route() {
+    cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) {} });
+    closeSheet(); $('#main').onclick = null; $('#main').oninput = null; $('#main').onchange = null;
+    $('#app').classList.remove('picking');
+    var home = EMB ? 'today' : 'dobby';
+    var parts = (location.hash.replace(/^#\/?/, '') || home).split('/').map(decodeURIComponent);
+    var v = parts[0];
+    if (v === 'workout' || (EMB && /^(dobby|meals|budget|key|link)$/.test(v))) { v = 'today'; parts = ['today']; }
+    var railKey = { group: 'body', area: 'quick', log: 'today', 'do': 'today', link: 'food', key: 'dobby', 'new': 'jobs', answer: 'jobs' }[v] || v;
+    if (!V[v] || (railKey === 'jobs' && !DobbyLink.key())) { v = home; railKey = home; parts = [home]; }
+    if (SECS[v]) {   // a bare or unknown section opens the tab's first page, and the address says so
+      railKey = v + '/' + okSec(v, parts[1]);
+      if (parts[1] !== okSec(v, parts[1])) { parts[1] = okSec(v, parts[1]); history.replaceState(null, '', '#/' + railKey); }
+    }
+    var kept = !!(SECS[v] && $('#tabF'));   // switching sections inside the open planner frame
+    $('#app').classList.toggle('dobbymode', railKey === 'dobby' || railKey === 'jobs');
+    $('#app').classList.toggle('jobsmode', railKey === 'jobs');
+    if (railKey !== 'dobby') $('#app').classList.remove('elfon');
+    $('#app').classList.toggle('tabmode', v === 'meals' || v === 'budget');
+    setTod();
+    $('#app').classList.remove('navopen');
+    renderRail(railKey);
+    V[v](parts[1], parts[2]);
+    $('#main').scrollTop = 0;
+    // slide the new page in (CSS keyframe on transform/opacity; not View Transitions, which swallow taps)
+    if (kept) return;
+    var mn = $('#main'); mn.classList.remove('enter'); void mn.offsetWidth; mn.classList.add('enter');
+  }
+  // short buzz on Android when a page or tab is picked (no-op elsewhere)
+  function buzz() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} }
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#rail a, .navbtn, .listbtn')) buzz(); }, true);
+  // Esc closes the open sheet or menu (never while typing)
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return;
+    if (!$('#sheet').hidden) closeSheet(); else $('#app').classList.remove('navopen', 'listopen', 'menu');
+  });
+  $('#main').addEventListener('animationend', function (e) { if (e.target === this) this.classList.remove('enter'); });
+  // Health pages: round elf-face button bottom right (where the thumb sits for backspace) goes back to the Dobby chat.
+  if (!EMB) (function () {
+    var HEAD = ['........CP......', '......CCCC......', '.....CCCCCC.....', 's...SSSSSSSS...s', 'ss.SSSSSSSSSS.ss', '.sSSSWWSSWWSSSs.', '..sSSWKSSWKSSs..', '....SSSSSSSS....', '.....SSmmSS.....', '......SSSS......'];
+    var PAL = { C: '#d0562a', P: '#ffd84a', S: '#9cc97a', s: '#6f9d55', W: '#f4f4f4', K: '#1a1a1a', m: '#7a2b2b' };
+    var r = '';
+    HEAD.forEach(function (row, y) { row.split('').forEach(function (ch, x) { if (PAL[ch]) r += '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02" fill="' + PAL[ch] + '"/>'; }); });
+    var b = document.createElement('a');
+    b.id = 'elfBtn'; b.href = '#/dobby'; b.setAttribute('aria-label', 'Back to Dobby'); b.title = 'Back to Dobby';
+    b.innerHTML = '<svg viewBox="0 -2 16 14" width="38" height="33" aria-hidden="true" shape-rendering="crispEdges">' + r + '</svg>';
+    b.addEventListener('click', buzz);
+    document.body.appendChild(b);
+    // keep it off the keyboard: hide while she types in a box
+    function typing(el) { return el && (/^(TEXTAREA|SELECT)$/.test(el.tagName) || (el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|color|file)$/.test(el.type))); }
+    document.addEventListener('focusin', function (e) { document.body.classList.toggle('typing', typing(e.target)); });
+    document.addEventListener('focusout', function () { setTimeout(function () { document.body.classList.toggle('typing', typing(document.activeElement)); }, 50); });
+  })();
+  // tap outside the open Dobby menu closes it
+  document.addEventListener('click', function (e) { var a = $('#app'); if (a.classList.contains('dobbymode') && a.classList.contains('navopen') && !e.target.closest('#rail')) a.classList.remove('navopen'); });
+  window.addEventListener('hashchange', route);
+  setWidth();
+  // An embedding Dobby passes the meal planner address as ?fit=...: keep it in the settings, then drop it from the address.
+  if (EMB) {
+    try {
+      var qs = new URLSearchParams(location.search), fu = qs.get('fit');
+      if (fu !== null) {
+        if (window.FitLink && FitLink.okUrl(fu)) { st().settings.fitUrl = fu; S.save(); }
+        qs.delete('fit'); var rest = qs.toString();
+        history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+      }
+    } catch (e) {}
+  }
+  window.App = { route: route, BY: BY, toast: toast };   // before the first route: jobs.js and jobs-page.js use it
+  route();
+  // Each time the app opens or comes back: send today's number to the meal planner, and show the Meals tab fresh.
+  function onOpen() {
+    if (window.FitLink) FitLink.send(true);
+    var f = $('#tabF'); if (f && fr && fr.el === f && !fr.dirty && Date.now() - fr.at > 5000) loadSec(fr.which, fr.sec);   // unsaved edits stay put
+  }
+  onOpen();
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) onOpen(); });
+  if (!EMB && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();
