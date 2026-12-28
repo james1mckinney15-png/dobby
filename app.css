@@ -5,7 +5,7 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text)}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-#app{display:flex;height:100vh;height:100dvh;overflow:hidden}
+#app{display:flex;height:calc(100vh / var(--z,1));height:calc(100dvh / var(--z,1));overflow:hidden}
 #rail{flex:0 0 var(--list);max-width:var(--list);background:#20384f;color:#fff;overflow-y:auto;padding:6px 4px calc(6px + var(--safe-b))}
 #rail a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 2px;border-radius:10px;color:#dfe9f3;text-decoration:none;font-size:12px;text-align:center;line-height:1.15}
 #rail a .i{font-size:20px;line-height:1}
@@ -66,7 +66,7 @@ table.sets .delset{background:none;border:1px solid var(--line);border-radius:8p
 .seg button{border:0;background:none;padding:7px 14px}.seg button.on{background:var(--accent);color:#fff}
 .desc{position:relative}
 .sheet{position:fixed;inset:0;background:#0006;z-index:30;display:flex;align-items:flex-end;justify-content:center}
-.sheet>div{background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + var(--safe-b));max-height:85vh;overflow:auto}
+.sheet>div{background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + var(--safe-b));max-height:calc(85vh / var(--z,1));overflow:auto}
 .toast{position:fixed;left:50%;bottom:calc(20px + var(--safe-b));transform:translateX(-50%);background:#20384f;color:#fff;padding:10px 16px;border-radius:12px;z-index:40;font-size:14px;max-width:90vw}
 .timer{position:fixed;right:12px;bottom:calc(12px + var(--safe-b));background:#20384f;color:#fff;border-radius:14px;padding:8px 12px;z-index:25;font-weight:700;display:flex;gap:8px;align-items:center}
 .timer button{background:#fff2;border:0;color:#fff;border-radius:8px;padding:4px 8px}
@@ -150,15 +150,18 @@ details.fold[open]>summary::after{content:"▾ hide"}
   .lhead input{display:none;font-size:16px;padding:8px 10px;margin-top:6px}
   #app.listopen .lhead input{display:block}
   .lbody{display:none}
-  #app.listopen .lbody{display:block;max-height:52vh;overflow-y:auto;border-top:1px solid var(--line)}
+  #app.listopen .lbody{display:block;max-height:calc(52vh / var(--z,1));overflow-y:auto;border-top:1px solid var(--line)}
   #list a{padding:11px 12px;font-size:15px}#list a small{font-size:12.5px}
   .lsec,.lletter{padding-left:12px;font-size:12px}
   #app.picking #rail,#app.picking #list{display:none}
   #rail .navlinks a.who{grid-column:1/-1;flex-direction:row;justify-content:center;gap:8px;min-height:46px;border-radius:10px;margin:0}
   #main{flex:1 1 auto;min-height:0;padding:12px 14px calc(40px + var(--safe-b))}
-  .chip{padding:8px 12px;font-size:14px}
-  .btn.sm{padding:9px 12px}
+  .chip{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;font-size:14px}
+  .btn.sm{min-height:44px;padding:9px 12px}
+  .seg button{min-height:44px;min-width:52px}
+  #dlabel{min-height:44px}
 }
+#app.dobbymode .elc-hh button{min-height:44px}
 
 /* ---- native feel (2026-12-23): tap feedback, no text-select on controls, no bounce, motion on transform/opacity only ---- */
 html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
@@ -194,7 +197,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 #elfBtn:active{transform:scale(.92)}
 body:has(#app.dobbymode:not(.jobsmode)) #elfBtn,body.typing #elfBtn,body:has(.sheet:not([hidden])) #elfBtn{display:none}
 body:has(.timer) #elfBtn{bottom:calc(76px + var(--safe-b))}
-#app.dobbymode.elfon{height:var(--vvh,100dvh)}
+#app.dobbymode.elfon{height:calc(var(--vvh,100dvh) / var(--z,1))}
 #app.dobbymode.elfon #main{padding:0;overflow:hidden;display:flex;flex-direction:column}
 #app.dobbymode.elfon #main>.elc{flex:1 1 auto;height:auto;min-height:0}
 body.typing #app.dobbymode.elfon #rail{display:none}
@@ -242,7 +245,7 @@ html[data-tod] #app:not(.dobbymode) #rail .navlinks a{background:var(--dk2)}
 /* Meals and Budget tabs: the planner page fills the screen under the menu bar */
 #app.tabmode #main{padding:0;overflow:hidden;display:flex;flex-direction:column}
 .tabwrap{position:relative;flex:1;display:flex;flex-direction:column;min-height:0}
-.tabframe{flex:1;width:100%;min-height:calc(100dvh - 70px);border:0;background:var(--bg);display:block}
+.tabframe{flex:1;width:100%;min-height:calc(100dvh / var(--z,1) - 70px);border:0;background:var(--bg);display:block}
 .tabload{position:absolute;left:0;right:0;top:40px;text-align:center;color:var(--muted);font-size:15px;pointer-events:none}
 .tabmiss{margin:14px}
 /* guided ask buttons in Dobby's bubble (ticket 1909 part 4) */
@@ -259,9 +262,9 @@ html[data-tod] #app:not(.dobbymode) #rail .navsec{background:var(--dk2);color:#d
 #app.dobbymode #rail .navsec{background:var(--cd);color:var(--gd);border:1px solid var(--bd);border-radius:12px}
 /* menu headings: rows that are not links yet; the open menu scrolls inside the screen */
 #rail .soon{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:58px;padding:8px 2px;border-radius:10px;font-size:13px;text-align:center;color:#aab3c5;background:#ffffff0d}
-#rail .soon em{font-style:normal;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #d4a53c55;color:#d4a53c}
+#rail .soon em{font-style:normal;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid #d4a53c55;color:#d4a53c}
 #app.dobbymode #rail .soon{background:var(--cd);border:1px solid var(--bd);border-radius:12px}
-#app.navopen .navlinks{max-height:calc(100dvh - 72px - env(safe-area-inset-top,0px));overflow-y:auto;overscroll-behavior:contain}
+#app.navopen .navlinks{max-height:calc(100dvh / var(--z,1) - 72px - env(safe-area-inset-top,0px));overflow-y:auto;overscroll-behavior:contain}
 #app.dobbymode .elc-needs{margin:8px 0 4px}
 #app.dobbymode .elc-needs button{background:var(--gd);color:#1a1405;border:0;border-radius:999px;min-height:40px;padding:6px 14px;font-weight:600;font-size:14px}
 /* ==== jobs pages and the jobs part of the history sheet (jobs.js, jobs-page.js; only when ME.jobs) ==== */
@@ -312,7 +315,7 @@ html[data-tod] #app:not(.dobbymode) #rail .navsec{background:var(--dk2);color:#d
 #app.dobbymode .jobs .li.col{flex-direction:column;align-items:stretch;gap:4px}
 #app.dobbymode .jobs .li.col>span{flex:none}
 #app.dobbymode .jobs .li small{color:var(--mu);font-size:13px;overflow-wrap:break-word}
-#app.dobbymode .jobs .li pre{flex:1 1 100%;margin:4px 0 0;max-height:50vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.45 inherit;font-family:inherit;color:var(--mu)}
+#app.dobbymode .jobs .li pre{flex:1 1 100%;margin:4px 0 0;max-height:calc(50vh / var(--z,1));overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.45 inherit;font-family:inherit;color:var(--mu)}
 #app.dobbymode .jobs .fold{width:100%;justify-content:space-between;gap:10px;border-radius:14px;padding:0 14px;min-height:52px}
 #app.dobbymode .jobs .fold span{flex:1;text-align:left}
 #app.dobbymode .jobs .fold b{color:var(--gn)}

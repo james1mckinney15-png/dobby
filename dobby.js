@@ -75,7 +75,7 @@
   function needs() { return ME.jobs && window.DobbyJobs ? DobbyJobs.needs() : 0; }
   function needLine() { var n = needs(); return n ? '<div class="elc-needs">' + (n === 1 ? 'One job needs' : n + ' jobs need') + ' your answer, ' + esc(ME.call) + '. <button data-show="1">Show me</button></div>' : ''; }
   function guideHtml() {
-    if (guide.step === 0) return esc(greet) + needLine() + '<div class="elc-guide"><button data-ga="add">Add info</button><button data-ga="fix">Fix something</button></div><div class="small">Or just type below.</div>';
+    if (guide.step === 0) return esc(greet) + needLine() + '<div class="elc-guide"><button data-ga="add">Add info</button><button data-ga="fix">Fix something</button></div>';
     if (guide.step === 1) return esc(guide.kind === 'add' ? 'What should Dobby add to, ' + ME.call + '?' : 'What should Dobby fix, ' + ME.call + '?') + '<div class="elc-guide">' +
       PROJ.map(function (p) { return '<button data-p="' + p[0] + '">' + esc(p[1]) + '</button>'; }).join('') +
       myProj().map(function (n, i) { return '<span class="elc-mine"><button data-pm="' + i + '">' + esc(n) + '</button><button class="sec" data-px="' + i + '" aria-label="Stop showing ' + esc(n) + '">✕</button></span>'; }).join('') +

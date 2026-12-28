@@ -111,7 +111,7 @@
     $('#menuBtn').onclick = function () { app.classList.toggle('menu'); };
     // Phone: the list folds under one button; open when nothing is picked yet, shut once a move is showing.
     var picked = $('#list a.on'), n = $$('#list a[data-n]').length;
-    $('#listBtn').innerHTML = '<span class="lt">' + (picked ? esc(picked.firstChild.textContent) : 'Pick from the list') + '</span><span class="lc">' + n + ' ▾</span>';
+    $('#listBtn').innerHTML = '<span class="lt">' + (picked ? esc(picked.firstChild.textContent) : 'Pick one') + '</span><span class="lc">' + n + ' ▾</span>';
     app.classList.toggle('listopen', !picked);
     $('#listBtn').setAttribute('aria-expanded', !picked);
     $('#listBtn').onclick = function () { var o = app.classList.toggle('listopen'); this.setAttribute('aria-expanded', o); };
@@ -210,12 +210,12 @@
     else if (ex.fig) pics = '<div id="figpanels"></div>';
     var steps = (ex.steps || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('');
     var tips = (ex.tips || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('');
-    var logBtn = ex.kind === 'stretch' ? '' : '<a class="btn sec" href="#/log/' + ex.id + '">' + 'Log it now' + '</a>';
+    var logBtn = ex.kind === 'stretch' ? '' : '<a class="btn sec" href="#/log/' + ex.id + '">' + 'Log' + '</a>';
     return '<h1>' + esc(ex.name) + '</h1><div class="muted small">' + esc(equipLine(ex)) + (ex.sides ? ' · each side' : '') + '</div>' +
       '<div class="chips">' + chips + '</div>' +
       (ex.primer ? '<p>' + esc(ex.primer) + '</p>' : '') +
-      pics + (pics ? '<button type="button" class="btn sec sm play" id="playBtn">▶ Play the motion</button><div id="animBox" hidden></div>' : '') +
-      '<div class="row" style="margin:10px 0"><button type="button" class="btn" id="addPlan">＋ Add to my plan</button>' + logBtn + '</div>' +
+      pics + (pics ? '<button type="button" class="btn sec sm play" id="playBtn">▶ Play</button><div id="animBox" hidden></div>' : '') +
+      '<div class="row" style="margin:10px 0"><button type="button" class="btn" id="addPlan">＋ Add</button>' + logBtn + '</div>' +
       ((has || ex.kind === 'stretch') ? '<div class="presc">Next time: ' + esc(presc(ex, r)) + badges(r) + '</div><div class="' + tipClass(r) + '">' + esc(r.msg) + '</div>' + (has ? sideTipHtml(ex) : '') : '') +
       '<h2>How to do it</h2><ol class="steps">' + steps + '</ol>' + (tips ? '<h3>Tips</h3><ul>' + tips + '</ul>' : '') +
       '<p class="safety">Stop if it hurts, and check your form. Move slowly and keep control.</p>' +
@@ -227,7 +227,7 @@
     var pb = $('#playBtn');
     if (pb) pb.onclick = function () {
       var box = $('#animBox');
-      if (stop) { stop(); stop = null; box.hidden = true; pb.textContent = '▶ Play the motion'; return; }
+      if (stop) { stop(); stop = null; box.hidden = true; pb.textContent = '▶ Play'; return; }
       box.hidden = false; box.className = 'anim'; pb.textContent = '■ Stop';
       if (ex.fig) stop = Figure.animate(box, ex.fig);
       else {
@@ -251,7 +251,7 @@
   function addToPlanSheet(ids) {
     var s = st(), pick = (s.settings.lastDays && s.settings.lastDays.length ? s.settings.lastDays : [new Date().getDay()]).slice();
     function chips() { return ORDER.map(function (d) { return '<button type="button" class="chip day' + (pick.indexOf(d) >= 0 ? ' on' : '') + '" data-d="' + d + '">' + DAYS[d] + ' <span class="small">(' + dayItems(d).length + ')</span></button>'; }).join(''); }
-    openSheet('<h2 style="margin-top:0">Add ' + (ids.length > 1 ? ids.length + ' moves' : esc(BY[ids[0]].name)) + ' to which days?</h2><p class="muted small">Pick every day you want to do ' + (ids.length > 1 ? 'them' : 'it') + '. Each day keeps its own routine.</p>' +
+    openSheet('<h2 style="margin-top:0">Add ' + (ids.length > 1 ? ids.length + ' moves' : esc(BY[ids[0]].name)) + ' to which days?</h2>' +
       '<div class="chips" id="dpick">' + chips() + '</div>' +
       '<div class="row" style="margin-top:10px"><button class="btn" id="okAdd">Add</button><button class="btn sec" id="noAdd">Cancel</button></div>', function (sh) {
       $('#noAdd', sh).onclick = closeSheet;
@@ -273,10 +273,10 @@
     setList(listItems(items, base, id));
     var ex = id && BY[id];
     if (ex) { $('#main').innerHTML = exerciseHTML(ex); mountExercise(ex); }
-    else $('#main').innerHTML = '<h1>' + title + '</h1>' + (intro || '') + '<p class="muted">' + items.length + ' in the list. Pick one from the list to see how to do it.</p>';
+    else $('#main').innerHTML = '<h1>' + title + '</h1>' + (intro || '') + '<p class="muted">' + items.length + ' moves</p>';
   }
-  V.workouts = function (id) { listPage('Workouts A–Z', WORKOUTS, 'workouts', id, '<p>Strength moves for every part of the body, in alphabetical order.</p>'); };
-  V.stretches = function (id) { listPage('Stretches A–Z', STRETCHES, 'stretches', id, '<p>Gentle stretches, in alphabetical order. Ease in, breathe, and never bounce.</p>'); };
+  V.workouts = function (id) { listPage('Workouts A–Z', WORKOUTS, 'workouts', id); };
+  V.stretches = function (id) { listPage('Stretches A–Z', STRETCHES, 'stretches', id); };
 
   function forGroup(g) {
     var gs = [g].concat((G[g] && G[g].related) || []);
@@ -293,7 +293,7 @@
     var gg = G[g];
     $('#main').innerHTML = '<a class="small" href="#/body">‹ Body</a><h1>' + esc(gg.name) + '</h1><div class="muted small">' + (gg.type === 'tendon' ? 'Tendon' : gg.type === 'connective' ? 'Connective tissue' : 'Muscle') + '</div><p>' + esc(gg.desc) + '</p>' +
       (gg.related ? '<p class="muted small">The list also includes moves for ' + gg.related.map(gname).join(', ') + ', which work this area.</p>' : '') +
-      '<p class="muted">' + f.w.length + ' workouts and ' + f.s.length + ' stretches. Pick one from the list.</p>';
+      '<p class="muted">' + f.w.length + ' workouts and ' + f.s.length + ' stretches</p>';
   };
 
   // Quick select: a well-rounded set for a general area.
@@ -329,8 +329,8 @@
     var ex = id && BY[id];
     if (ex) { $('#main').innerHTML = '<a class="small" href="#/area/' + aid + '">‹ ' + esc(a.name) + '</a>' + exerciseHTML(ex); mountExercise(ex); return; }
     function row(e) { return '<div class="card exrow">' + (e.img ? '<img data-img="' + e.img[1] + '" alt="">' : '') + '<div><a href="#/area/' + aid + '/' + e.id + '"><b>' + esc(e.name) + '</b></a><div class="muted small">' + esc(e.primary.map(gname).join(', ')) + ' · ' + esc(EQUIP[e.equip]) + (owned(e.equip) ? '' : ' (not in your equipment list)') + '</div></div></div>'; }
-    $('#main').innerHTML = '<a class="small" href="#/quick">‹ Quick select</a><h1>' + esc(a.name) + '</h1><p>A well-rounded mix for this area: ' + esc(a.groups.map(gname).join(', ')) + '.</p>' +
-      '<button class="btn" id="addAll">＋ Add all to my plan</button><h2>Workouts</h2>' + p.w.map(row).join('') + '<h2>Stretches</h2>' + (p.s.map(row).join('') || '<p class="muted">None for this area.</p>');
+    $('#main').innerHTML = '<a class="small" href="#/quick">‹ Quick select</a><h1>' + esc(a.name) + '</h1><p>' + esc(a.groups.map(gname).join(', ')) + '.</p>' +
+      '<button class="btn" id="addAll">＋ Add all</button><h2>Workouts</h2>' + p.w.map(row).join('') + '<h2>Stretches</h2>' + (p.s.map(row).join('') || '<p class="muted">None for this area.</p>');
     $('#addAll').onclick = function () { addToPlanSheet(p.w.concat(p.s).map(function (e) { return e.id; })); };
   };
 
@@ -360,19 +360,18 @@
   function groupCard(g) {
     var gg = G[g], f = forGroup(g);
     return '<div class="card desc"><b>' + esc(gg.name) + '</b> <span class="muted small">' + (gg.type === 'tendon' ? 'Tendon' : gg.type === 'connective' ? 'Connective tissue' : 'Muscle') + '</span><p class="small">' + esc(gg.desc) + '</p>' +
-      '<a class="btn" href="#/group/' + g + '">Show workouts/stretches (' + (f.w.length + f.s.length) + ')</a></div>';
+      '<a class="btn" href="#/group/' + g + '">Show moves (' + (f.w.length + f.s.length) + ')</a></div>';
   }
   function areaCard(a) {
     var x = AREAS.filter(function (y) { return y.id === a; })[0];
-    return '<div class="card"><b>' + esc(x.name) + '</b><p class="small muted">' + esc(x.groups.map(gname).join(', ')) + '</p><a class="btn" href="#/area/' + a + '">Show a well-rounded list</a></div>';
+    return '<div class="card"><b>' + esc(x.name) + '</b><p class="small muted">' + esc(x.groups.map(gname).join(', ')) + '</p><a class="btn" href="#/area/' + a + '">Show list</a></div>';
   }
   V.body = function (quick) {
     setList(null);
     var sd = bodyState.side;
     var main = $('#main');
-    main.innerHTML = '<div class="row" style="justify-content:space-between"><button class="btn ' + (quick ? '' : 'sec') + ' sm" id="qs">⚡ Quick select' + (quick ? ' (on)' : '') + '</button>' +
+    main.innerHTML = '<div class="row" style="justify-content:space-between"><button class="btn ' + (quick ? '' : 'sec') + ' sm" id="qs" aria-pressed="' + !!quick + '">⚡ Quick select' + '</button>' +
       '<div class="seg" role="tablist"><button data-s="front" class="' + (sd === 'front' ? 'on' : '') + '">Front</button><button data-s="back" class="' + (sd === 'back' ? 'on' : '') + '">Back</button><button data-s="3d" class="' + (sd === '3d' ? 'on' : '') + '">3D</button></div></div>' +
-      '<p class="muted small">' + (quick ? 'Tap an area for a ready-made mix of workouts and stretches.' : 'Tap a muscle or tendon to learn what it does.') + '</p>' +
       '<div class="map-wrap" id="mapBox"></div><div id="info"></div>' +
       (quick ? '<div class="chips">' + AREAS.map(function (a) { return '<a class="chip" style="border-color:' + AREA_COL[a.id] + '" href="#/area/' + a.id + '">' + esc(a.name) + '</a>'; }).join('') + '</div>' : '');
     $('#qs').onclick = function () { go(quick ? 'body' : 'quick'); };
@@ -389,7 +388,7 @@
     }
     if (sd === '3d') {
       if (window.Body3D && Body3D.supported()) {
-        box.innerHTML = '<canvas id="c3d"></canvas><p class="muted small">Drag to turn, pinch or use the wheel to zoom, tap a part to select it.</p>';
+        box.innerHTML = '<canvas id="c3d"></canvas>';
         var stop3 = Body3D.mount($('#c3d'), { quick: quick, areaOf: areaOf, colors: AREA_COL, onPick: function (g, upper) { if (quick) pickArea(g ? areaOf(g, upper) : null); else { $('#info').innerHTML = g ? groupCard(g) : ''; bodyState.sel = g; } } , selected: quick ? null : bodyState.sel });
         onLeave(stop3);
       } else box.innerHTML = '<p class="muted">The 3D view needs WebGL, which this browser has turned off. The front and back maps work the same way.</p>';
@@ -502,7 +501,7 @@
     var main = $('#main');
     var offBox = function (id) { return '<label class="offbox"><input type="checkbox" class="offc" id="' + id + '"' + (draft.off ? ' checked' : '') + '> <span><b>I felt off today</b> (tired, sick, sore, or any other reason). Your numbers won\'t go up next time.</span></label>'; };
     var quick = !!opts.quick;
-    main.innerHTML = '<h1>' + esc(title) + '</h1><p class="muted small">' + niceDate(today()) + '. ' + (quick ? 'Do each move as shown below. When you finish, come back up here.' : 'Fill in what you actually did.') + ' Your entries are kept if you leave this page.</p>' +
+    main.innerHTML = '<h1>' + esc(title) + '</h1><p class="muted small">' + niceDate(today()) + '</p>' +
       (quick ? '<div class="card qcard" id="qcard"><b class="qh">Did you finish the whole routine as shown?</b>' + offBox('offDay') +
         '<div class="row" id="qbtns"><button class="btn" id="allDone">✓ Yes, I completed all of them</button><button class="btn sec" id="notAll">No, I didn\'t complete it all</button></div>' +
         '<div id="qnote" class="tip" hidden></div></div>' : '') +
@@ -717,14 +716,14 @@
   };
   function welcome() {
     var p = st().profile;
-    $('#main').innerHTML = '<h1>Welcome</h1><p>This app keeps track of your workouts and works out how much weight to use next time, so you don\'t have to. Everything stays on this phone unless you turn on the Google Sheet copy in Settings.</p>' +
+    $('#main').innerHTML = '<h1>Welcome</h1>' +
       '<p class="safety">Stop if it hurts, and check your form. If you have a health condition or an injury, check with your doctor before starting.</p>' +
-      '<h2>A few quick questions (optional)</h2><p class="muted small">Kept on this phone for your own notes. You pick your own weight for each exercise; the app goes by the sets you log.</p>' +
+      '<h2>About you</h2>' +
       '<div class="grid2"><label class="field">Body weight<input id="pw" inputmode="decimal" value="' + esc(p.weight) + '"></label><label class="field">Units<select id="pu"><option value="lb">lb</option><option value="kg"' + (units() === 'kg' ? ' selected' : '') + '>kg</option></select></label>' +
       '<label class="field">Height<input id="ph" placeholder="e.g. 5\'6&quot;" value="' + esc(p.height) + '"></label><label class="field">Age<input id="pa" inputmode="numeric" value="' + esc(p.age) + '"></label></div>' +
-      '<label class="field">Lifting experience<select id="px"><option value="new">New to lifting</option><option value="some" selected>Some</option><option value="regular">Lift regularly</option></select></label>' +
-      '<label class="field">Dumbbells you have (comma list)<input id="pd" placeholder="5, 8, 10, 12, 15, 20" value="' + esc((st().eq.dumbbells || []).join(', ')) + '"></label>' +
-      '<p class="muted small">You can add a barbell, machines, bands and more in Settings later.</p><div class="row"><button class="btn" id="wgo">Start</button><button class="btn sec" id="wskip">Skip</button></div>';
+      '<label class="field">Experience<select id="px"><option value="new">New to lifting</option><option value="some" selected>Some</option><option value="regular">Lift regularly</option></select></label>' +
+      '<label class="field">Dumbbells<input id="pd" placeholder="5, 8, 10, 12, 15, 20" value="' + esc((st().eq.dumbbells || []).join(', ')) + '"></label>' +
+      '<div class="row"><button class="btn" id="wgo">Start</button><button class="btn sec" id="wskip">Skip</button></div>';
     $('#px').value = p.experience || 'some';
     $('#wgo').onclick = function () {
       Object.assign(p, { weight: $('#pw').value.trim(), height: $('#ph').value.trim(), age: $('#pa').value.trim(), experience: $('#px').value });
@@ -741,15 +740,15 @@
     var d = /^[0-6]$/.test(String(dsel)) ? +dsel : (st().settings.planDay != null ? st().settings.planDay : new Date().getDay());
     st().settings.planDay = d;
     var w = routine(d);
-    var html = '<h1>My plan</h1><p class="muted small">Set up a routine for each day you work out. On that day, Today opens it, you log what you did, and the app tells you what to lift next time.</p>' +
+    var html = '<h1>My plan</h1>' +
       '<div class="chips">' + ORDER.map(function (k) { var n = dayItems(k).length; return '<a class="chip' + (k === d ? ' on' : '') + '" href="#/plan/' + k + '">' + DAYS[k] + (n ? ' (' + n + ')' : '') + '</a>'; }).join('') + '</div>' +
-      '<div class="card"><h2 style="margin:4px 0">' + FULL[d] + '</h2><input id="dlabel" value="' + esc(w.label || '') + '" placeholder="Name it, for example Legs (optional)" style="width:100%;border:0;border-bottom:1px dashed #ccd;padding:6px 0;font-size:15px" aria-label="Name for ' + FULL[d] + '\'s routine">';
-    if (!w.items.length) html += '<p>No moves on ' + FULL[d] + 's yet. Add some from <a href="#/quick">Quick select</a>, the <a href="#/body">body map</a> or the <a href="#/workouts">A–Z lists</a>: tap “Add to my plan” and pick ' + FULL[d] + '.</p>';
+      '<div class="card"><h2 style="margin:4px 0">' + FULL[d] + '</h2><input id="dlabel" aria-label="Day name" value="' + esc(w.label || '') + '" placeholder="Day name…" style="width:100%;border:0;border-bottom:1px dashed #ccd;padding:6px 0;font-size:15px" aria-label="Name for ' + FULL[d] + '\'s routine">';
+    if (!w.items.length) html += '<p>No moves on ' + FULL[d] + 's yet.</p><div class="chips"><a class="chip" href="#/quick">Quick select</a><a class="chip" href="#/body">Body map</a><a class="chip" href="#/workouts">A–Z lists</a></div>';
     html += w.items.map(function (it, ii) { var ex = BY[it.ex]; if (!ex) return ''; var r = rec(ex, it.sets, whenFor(d)); return '<div class="prow" data-i="' + ii + '"><div class="row" style="width:100%"><a style="flex:1;min-width:140px" href="#/' + (ex.kind === 'stretch' ? 'stretches' : 'workouts') + '/' + ex.id + '">' + esc(ex.name) + '</a><span class="row small">Sets <button class="btn sec sm" data-act="minus" aria-label="Fewer sets">−</button><b>' + it.sets + '</b><button class="btn sec sm" data-act="plus" aria-label="More sets">＋</button></span><button class="btn sec sm" data-act="up" aria-label="Move up">↑</button><button class="btn sec sm" data-act="down" aria-label="Move down">↓</button><button class="btn warn sm" data-act="rm" aria-label="Remove">✕</button></div><div class="small muted">Next: ' + esc(presc(ex, r)) + '</div></div>'; }).join('');
     html += '<div class="row" style="margin-top:10px">' + (w.items.length ? '<a class="btn" href="#/do/d' + d + '">Start ' + FULL[d] + '</a>' : '') +
       (w.items.length ? '<select id="copyto" class="btn sec" aria-label="Copy this routine to another day"><option value="">Copy to…</option>' + ORDER.filter(function (k) { return k !== d; }).map(function (k) { return '<option value="' + k + '">' + FULL[k] + '</option>'; }).join('') + '</select><button class="btn warn sm" data-act="clear">Clear ' + FULL[d] + '</button>' : '') + '</div></div>';
     if (p.saved && p.saved.length) html += '<h2>Saved moves (not on a day yet)</h2>' + p.saved.map(function (it, si) { var ex = BY[it.ex]; if (!ex) return ''; return '<div class="row" style="border-top:1px solid #eef0f2;padding:6px 0" data-s="' + si + '"><span style="flex:1">' + esc(ex.name) + '</span><button class="btn sec sm" data-act="sv">Add to ' + DAYS[d] + '</button><button class="btn warn sm" data-act="srm" aria-label="Remove">✕</button></div>'; }).join('');
-    html += '<label class="field" style="max-width:220px;margin-top:16px">Start date<input type="date" id="pstart" value="' + esc(p.start || '') + '"></label><p class="muted small">The start date and the days you train set the strength forecast on the Tracking page.</p>';
+    html += '<label class="field" style="max-width:220px;margin-top:16px">Start date<input type="date" id="pstart" value="' + esc(p.start || '') + '"></label>';
     main.innerHTML = html;
     $('#pstart').onchange = function () { p.start = this.value; S.save(); };
     $('#dlabel').onchange = function () { w.label = this.value.trim().slice(0, 40); S.save(); };
@@ -803,9 +802,9 @@
     if (id && /^x-/.test(id)) return extraPage(id);
     if (!ex) {
       var xs = Object.keys(xl).map(function (k) { return xl[k]; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
-      main.innerHTML = '<h1>Tracking</h1><p class="muted">What to do next time, for each exercise you have logged.</p>' + (items.length ? items.map(function (e) {
-        var r = rec(e); return '<div class="card"><a href="#/progress/' + e.id + '"><b>' + esc(e.name) + '</b></a><div class="' + tipClass(r) + '">' + esc(r.msg) + '</div></div>'; }).join('') : xs.length ? '' : '<div class="empty">Nothing logged yet. Start a workout from Today, or open any exercise and tap “Log it now”.</div>') +
-        (xs.length ? '<h2>Extra workouts</h2><p class="muted small">Workouts you added on the log page. Tap one to see, edit or delete its entries.</p>' + xs.map(function (x) { return '<div class="card"><a href="#/progress/' + encodeURIComponent(x.id) + '"><b>' + esc(x.name) + '</b></a><div class="muted small">' + x.n + (x.n === 1 ? ' entry' : ' entries') + ', last ' + esc(niceDate(x.last)) + '</div></div>'; }).join('') : '');
+      main.innerHTML = '<h1>Tracking</h1>' + (items.length ? items.map(function (e) {
+        var r = rec(e); return '<div class="card"><a href="#/progress/' + e.id + '"><b>' + esc(e.name) + '</b></a><div class="' + tipClass(r) + '">' + esc(r.msg) + '</div></div>'; }).join('') : xs.length ? '' : '<div class="empty">Nothing logged yet.</div>') +
+        (xs.length ? '<h2>Extra workouts</h2>' + xs.map(function (x) { return '<div class="card"><a href="#/progress/' + encodeURIComponent(x.id) + '"><b>' + esc(x.name) + '</b></a><div class="muted small">' + x.n + (x.n === 1 ? ' entry' : ' entries') + ', last ' + esc(niceDate(x.last)) + '</div></div>'; }).join('') : '');
       return;
     }
     var logs = logsFor(id), r = rec(ex), last = logs[logs.length - 1];
@@ -813,7 +812,7 @@
     main.innerHTML = '<h1>' + esc(ex.name) + '</h1>' +
       '<div class="card"><div class="stat"><small>Next time</small><span class="big">' + (r.weight != null && ex.load !== 'reps' && ex.load !== 'time' ? esc(fmtW(r.weight, ex)) : '') + '</span>' + (r.target ? ' × ' + r.target + (ex.load === 'time' ? ' s' : ' reps') : '') + (r.sets && r.mode !== 'test' ? ', ' + r.sets + ' sets' : '') + '</div>' +
       (last ? '<div class="stat"><small>Last time (' + esc(niceDate(last.date)) + ')</small>' + esc(logText(ex, last)) + '</div>' : '') +
-      '<div class="' + tipClass(r) + '">' + esc(r.msg) + '</div><div class="row"><a class="btn" href="#/log/' + id + '">Log it now</a>' + '</div></div>' +
+      '<div class="' + tipClass(r) + '">' + esc(r.msg) + '</div><div class="row"><a class="btn" href="#/log/' + id + '">Log</a>' + '</div></div>' +
       (ot ? '<div class="tip ' + (ot.ratio >= 0.97 ? 'up' : '') + '">' + (ot.ratio >= 1.03 ? 'You are ahead of the rough guide. Nice work.' : ot.ratio >= 0.97 ? 'You are right on the rough guide.' : 'You are a little behind the rough guide. That is normal; sleep, food and stress all play a part. Keep logging.') + '</div>' : '') +
       chartSVG(ex, logs) +
       '<h2>History</h2>' + logs.slice().reverse().map(function (l) { return '<div class="row small" style="border-bottom:1px solid #eef0f2;padding:6px 0;justify-content:space-between"><span><b>' + esc(niceDate(l.date)) + '</b>' + (l.test ? ' (test)' : '') + (l.off ? ' (felt off)' : '') + ' · ' + esc(logText(ex, l)) + '</span><button class="btn warn sm" data-del="' + l.id + '">Delete</button></div>'; }).join('');
@@ -825,7 +824,7 @@
     var main = $('#main'), logs = logsFor(id);
     if (!logs.length) { main.innerHTML = '<h1>Tracking</h1><div class="empty">No entries for this workout. <a href="#/progress">Back to Tracking</a></div>'; return; }
     var name = logs[logs.length - 1].name || 'Extra workout';
-    main.innerHTML = '<h1>' + esc(name) + '</h1><p class="muted small">An extra workout you added on the log page. It is not in your plan, so the app does not set weights for it.</p>' +
+    main.innerHTML = '<h1>' + esc(name) + '</h1>' +
       '<h2>History</h2>' + logs.slice().reverse().map(function (l) { return '<div class="xent" data-id="' + l.id + '" style="border-bottom:1px solid #eef0f2;padding:6px 0"><div class="row small" style="justify-content:space-between"><span><b>' + esc(niceDate(l.lateFor || l.date)) + '</b>' + (l.off ? ' (felt off)' : '') + ' · ' + esc(xText(l)) + '</span><span class="row"><button class="btn sec sm" data-act="xedit">Edit</button><button class="btn warn sm" data-act="xdel">Delete</button></span></div><div class="xed"></div></div>'; }).join('') +
       '<div class="row" style="margin-top:12px"><a class="btn sec" href="#/progress">Back to Tracking</a></div>';
     function find(b) { var lid = b.closest('.xent').getAttribute('data-id'); return st().logs.filter(function (l) { return l.id === lid; })[0]; }
@@ -872,11 +871,11 @@
     var s = st(), f = s.food, p = s.profile, main = $('#main'), u = units(), td = today();
     if (foodWeekly()) sendPlanner();
     var pl = foodPlan(), tr = FD.trend(s.weighins, td);
-    var html = '<h1>Food</h1><p class="muted">Daily calories and protein, worked out on this phone from your weigh-ins and your lifts with fixed, published formulas.' + (MALE ? '' : ' The meal planner can size your dinners from them.') + '</p>' +
+    var html = '<h1>Food</h1>' +
       '<p class="safety">These are general guidelines, not medical advice. If your doctor' + (MALE ? '' : ', midwife') + ' or a dietitian has told you something different, go with them.</p>';
     // today's numbers
     html += '<h2>Your numbers</h2><div class="card">';
-    if (!f.goal || (!MALE && !f.bf)) html += '<p><b>Answer the questions under “Your goal” below</b> to see your numbers.</p>';
+    if (!f.goal || (!MALE && !f.bf)) html += '<p><b>Set your goal</b> below.</p>';
     else if (!pl.ok) html += pl.warn.map(function (w) { return '<p>' + esc(w) + '</p>'; }).join('');
     else {
       var parts = Math.round(2 * Math.max(0.6, Math.min(1.15, pl.target / pl.maint)) * 4) / 4, shared = Math.round(SHARED_PART * 2 * parts / 10) * 10, rest = pl.target - shared;
@@ -890,27 +889,26 @@
       pl.msgs.forEach(function (m) { html += '<div class="tip">' + esc(m) + '</div>'; });
       if (f.note) html += '<p class="small muted">This week: ' + esc(f.note) + '</p>';
     }
-    html += '<p class="small muted">' + (tr == null ? 'The plan checks your weight trend once you have 4 weigh-ins over at least 10 days.' : 'Weight trend over 3 weeks: ' + (Math.abs(tr) < 0.02 ? 'steady' : (tr < 0 ? 'losing ' : 'gaining ') + fmtKg(Math.abs(tr)) + ' a week') + '.') + '</p></div>';
+    html += '<p class="small muted">' + (tr == null ? '' : 'Weight trend over 3 weeks: ' + (Math.abs(tr) < 0.02 ? 'steady' : (tr < 0 ? 'losing ' : 'gaining ') + fmtKg(Math.abs(tr)) + ' a week') + '.') + '</p></div>';
     // weigh-in
     var last = s.weighins.slice(-8).reverse();
     html += '<h2>Weigh in</h2><div class="card"><div class="row"><label class="field" style="max-width:170px">Weight (' + u + ')<input id="wiW" inputmode="decimal"></label><label class="field" style="max-width:190px">Date<input id="wiD" type="date" value="' + td + '" max="' + td + '"></label></div><button class="btn" id="wiSave">Save weigh-in</button>' +
-      '<p class="muted small">Weigh in the morning, after the bathroom and before eating. Two or three times a week is plenty. Day-to-day swings are mostly water, so the plan goes by the trend.</p>' +
       (last.length ? last.map(function (x) { return '<div class="row small" style="justify-content:space-between;border-bottom:1px solid #eef0f2;padding:6px 0"><span><b>' + esc(niceDate(x.date)) + '</b> · ' + esc(fmtKg(x.kg)) + '</span><button class="btn warn sm" data-wdel="' + x.date + '">Delete</button></div>'; }).join('') : '') + '</div>';
     // goal
     var opt = function (obj, cur) { return Object.keys(obj).map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + esc(typeof obj[k] === 'string' ? obj[k] : obj[k].name) + '</option>'; }).join(''); };
     html += '<h2>Your goal</h2><div class="card">' +
-      '<label class="field">What are you working toward?<select id="fgGoal"><option value="">Choose one</option>' + opt(FD.GOALS, f.goal) + '</select></label>' +
-      '<label class="field">How many weeks until you\'d like to notice a difference? (optional)<input id="fgWeeks" inputmode="numeric" value="' + esc(f.weeks) + '" placeholder="e.g. 12"></label>' +
-      '<label class="field">Goal weight in ' + u + ' (optional)<input id="fgGoalW" inputmode="decimal" value="' + esc(f.goalKg ? Math.round(FD.fromKg(+f.goalKg, u) * 10) / 10 : '') + '"></label>' +
-      '<label class="field">Outside your workouts, how active are your days?<select id="fgAct">' + opt(FD.TIERS, f.activity || 'low') + '</select></label>' +
-      (MALE ? '<label class="field">Your own daily calorie target (optional, e.g. the one in the meal planner)<input id="fgOwn" inputmode="numeric" value="' + esc(f.own || '') + '" placeholder="e.g. 2800"></label>'
+      '<label class="field">Goal<select id="fgGoal"><option value="">Choose one</option>' + opt(FD.GOALS, f.goal) + '</select></label>' +
+      '<label class="field">Weeks<input id="fgWeeks" inputmode="numeric" value="' + esc(f.weeks) + '" placeholder="e.g. 12"></label>' +
+      '<label class="field">Target (' + u + ')<input id="fgGoalW" inputmode="decimal" value="' + esc(f.goalKg ? Math.round(FD.fromKg(+f.goalKg, u) * 10) / 10 : '') + '"></label>' +
+      '<label class="field">Daily activity<select id="fgAct">' + opt(FD.TIERS, f.activity || 'low') + '</select></label>' +
+      (MALE ? '<label class="field">Calorie target<input id="fgOwn" inputmode="numeric" value="' + esc(f.own || '') + '" placeholder="e.g. 2800"></label>'
         : '<label class="field">Are you breastfeeding?<select id="fgBf"><option value="">Choose one</option>' + opt(FD.BF, f.bf) + '</select></label>') +
       '<p class="muted small">Uses the height and age in Settings (now: ' + (FD.parseHeight(p.height) ? esc(p.height) : 'no height') + ', ' + (p.age ? esc(p.age) + ' years' : 'no age') + '). Set up for a ' + (MALE ? 'man' : 'woman') + ', 19 or older.</p>' +
       '<button class="btn" id="fgSave">Save goal</button></div>';
     // planner link (Misty only: the planner sizes her share of dinner from these numbers)
     if (MALE) html += '<h2>Meal planner</h2><div class="card"><p class="muted small">Your daily calories and protein go to the meal planner each time this opens, so your dinner portions follow them. Only the numbers go, never your weight.</p><p class="small" id="fitStat">' + esc(f.linkStatus || '') + '</p></div>';
     else html += '<h2>Meal planner link</h2><div class="card"><p class="muted small">Sends only your calorie target, usual calories and protein goal to the family meal planner after each weigh-in, never your weight. Drew can send you a setup link that fills in the address.</p>' +
-      '<label class="field">Meal planner web address<input id="flU" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(s.settings.fitUrl) + '"></label>' +
+      '<label class="field">Planner link<input id="flU" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(s.settings.fitUrl) + '"></label>' +
       '<label class="field">Password (only if the planner has one)<input id="flK" type="password" value="' + esc(s.settings.fitKey) + '"></label>' +
       '<div class="row"><button class="btn sec" id="flSave">Save and test</button><button class="btn sec" id="flSend">Send now</button></div><p class="small" id="fitStat">' + esc(f.linkStatus || '') + '</p></div>';
     main.innerHTML = html;
@@ -973,21 +971,21 @@
     var s = st(), q = s.eq, p = s.profile, main = $('#main');
     var plates = (q.barbell && q.barbell.plates || []).map(function (x) { return x.w + 'x' + x.pairs; }).join(', ');
     main.innerHTML = '<h1>Settings</h1>' +
-      '<h2>About you</h2><p class="muted small">Only used to suggest a light first test weight.</p><div class="grid2"><label class="field">Body weight<input id="sw" inputmode="decimal" value="' + esc(p.weight) + '"></label><label class="field">Height<input id="sh" value="' + esc(p.height) + '"></label><label class="field">Age<input id="sa" inputmode="numeric" value="' + esc(p.age) + '"></label><label class="field">Experience<select id="sx"><option value="new">New to lifting</option><option value="some">Some</option><option value="regular">Lift regularly</option></select></label></div>' +
+      '<h2>About you</h2><div class="grid2"><label class="field">Body weight<input id="sw" inputmode="decimal" value="' + esc(p.weight) + '"></label><label class="field">Height<input id="sh" value="' + esc(p.height) + '"></label><label class="field">Age<input id="sa" inputmode="numeric" value="' + esc(p.age) + '"></label><label class="field">Experience<select id="sx"><option value="new">New to lifting</option><option value="some">Some</option><option value="regular">Lift regularly</option></select></label></div>' +
       '<label class="field" style="max-width:160px">Units<select id="su"><option value="lb">lb</option><option value="kg">kg</option></select></label>' +
-      '<h2>Your equipment</h2><p class="muted small">So the next weight is one you can actually pick up. Leave blank what you don\'t use.</p>' +
-      '<label class="field">Dumbbells (comma list)<input id="ed" value="' + esc((q.dumbbells || []).join(', ')) + '" placeholder="5, 8, 10, 12, 15, 20, 25"></label>' +
-      '<div class="grid2"><label class="field">Barbell bar weight<input id="ebb" inputmode="decimal" value="' + esc(q.barbell ? q.barbell.bar : '') + '" placeholder="45"></label><label class="field">Plates: weight x pairs<input id="ebp" value="' + esc(plates) + '" placeholder="2.5x1, 5x2, 10x1, 25x1"></label></div>' +
+      '<h2>Your equipment</h2>' +
+      '<label class="field">Dumbbells<input id="ed" value="' + esc((q.dumbbells || []).join(', ')) + '" placeholder="5, 8, 10, 12, 15, 20, 25"></label>' +
+      '<div class="grid2"><label class="field">Bar weight<input id="ebb" inputmode="decimal" value="' + esc(q.barbell ? q.barbell.bar : '') + '" placeholder="45"></label><label class="field">Plates<input id="ebp" value="' + esc(plates) + '" placeholder="2.5x1, 5x2, 10x1, 25x1"></label></div>' +
       '<div class="grid2"><label class="field">Machine: lightest<input id="emm" inputmode="decimal" value="' + esc(q.machine ? q.machine.min : '') + '" placeholder="10"></label><label class="field">Machine: step<input id="ems" inputmode="decimal" value="' + esc(q.machine ? q.machine.step : '') + '" placeholder="10"></label>' +
       '<label class="field">Cable: lightest<input id="ecm" inputmode="decimal" value="' + esc(q.cable ? q.cable.min : '') + '" placeholder="5"></label><label class="field">Cable: step<input id="ecs" inputmode="decimal" value="' + esc(q.cable ? q.cable.step : '') + '" placeholder="5"></label></div>' +
-      '<label class="field">Single weight plates (comma list)<input id="ep" value="' + esc((q.plates || []).join(', ')) + '" placeholder="10, 25"></label>' +
-      '<label class="field">Bands, lightest first (comma list)<input id="eb" value="' + esc((q.bands || []).join(', ')) + '" placeholder="Yellow, Red, Green, Blue"></label>' +
+      '<label class="field">Single plates<input id="ep" value="' + esc((q.plates || []).join(', ')) + '" placeholder="10, 25"></label>' +
+      '<label class="field">Bands<input id="eb" value="' + esc((q.bands || []).join(', ')) + '" placeholder="Yellow, Red, Green, Blue"></label>' +
       '<h2>Screen</h2><label class="field" style="max-width:260px">Width of the left list (wide screens; on a phone the list folds under a button)<select id="lw"><option value="20">20% of the screen</option><option value="30">30%</option><option value="40">40%</option></select></label>' +
       '<button class="btn" id="saveS">Save settings</button>' +
       '<h2>Google Sheet copy</h2><div id="syncBox"></div>' +
-      '<h2>Backup</h2><p class="muted small">Save a backup of ' + esc(S.name()) + '\'s profile, or load one to move to a new phone.</p><div class="row"><button class="btn sec" id="exp">Save backup file</button><label class="btn sec">Load backup file<input type="file" id="imp" accept=".json,application/json" hidden></label></div>' +
+      '<h2>Backup</h2><div class="row"><button class="btn sec" id="exp">Save backup</button><label class="btn sec">Load backup<input type="file" id="imp" accept=".json,application/json" hidden></label></div>' +
       '<h2>Safety</h2><p class="safety">Stop if it hurts, and check your form. If you have a health condition or an injury, check with your doctor before starting. This app is a general fitness tool and gives no medical advice. The weight suggestions come from simple, fixed rules, not from a coach or a doctor.</p>' +
-      '<details class="fold"><summary><h2>Credits and licenses</h2></summary><ul class="small">' +
+      '<details class="fold"><summary><h2>Credits</h2></summary><ul class="small">' +
       '<li>Strength exercise pictures and steps: Everkinetic open exercise data by Greg Priday and contributors (everkinetic.com), licensed CC BY-SA 4.0. Pictures were resized and reduced to 16 shades; names lightly cleaned up. Full license notes are in LICENSES.txt.</li>' +
       '<li>Front and back body map outlines: react-body-highlighter by GV79, MIT License (© 2020 GV79). Hip flexor, IT band and rotator cuff shapes were added for this app.</li>' +
       '<li>Stretch and beginner move drawings, their steps, the muscle descriptions, the 3D body and the weight math: made for this app.</li>' +
@@ -1041,7 +1039,7 @@
     fr = null;
     if (!u || !window.FitLink || !FitLink.okUrl(u)) {
       $('#main').innerHTML = '<div class="tabwrap"><div class="card tabmiss"><h2>' + name + '</h2><p>' + esc(ME.tabMiss) + '</p>' +
-        '<label class="field">Meal planner web address<input id="tabU" placeholder="https://script.google.com/macros/s/…/exec"></label><button type="button" id="tabSave">Save</button></div></div>';
+        '<label class="field">Planner link<input id="tabU" placeholder="https://script.google.com/macros/s/…/exec"></label><button type="button" id="tabSave">Save</button></div></div>';
       $('#tabSave').onclick = function () { var v = $('#tabU').value.trim(); if (!window.FitLink || !FitLink.okUrl(v)) { toast('That is not a meal planner link.'); return; } st().settings.fitUrl = v; S.save(); route(); };
       return;
     }
@@ -1157,6 +1155,20 @@
   })();
   // tap outside the open Dobby menu closes it
   document.addEventListener('click', function (e) { var a = $('#app'); if (a.classList.contains('dobbymode') && a.classList.contains('navopen') && !e.target.closest('#rail')) a.classList.remove('navopen'); });
+  // Chrome "Desktop site" on a phone lays the page out about 980 px wide and ignores the viewport tag: everything came out
+  // under half size. Scale the page back to phone size and use the phone layout rules. --z corrects viewport units in app.css.
+  var rules = [];
+  [].forEach.call(document.styleSheets, function (sh) {
+    try { [].forEach.call(sh.cssRules, function (r) { var m = r.media && /(min|max)-width:\s*\d+px/.exec(r.media.mediaText); if (m) rules.push([r, r.media.mediaText, m[1] === 'max']); }); } catch (e) { }
+  });
+  function deskFit() {
+    var root = document.documentElement, sw = screen.width, z = navigator.maxTouchPoints > 0 && sw < 600 && innerWidth > sw * 1.4 ? innerWidth / sw : 1;
+    root.style.zoom = z === 1 ? '' : z;
+    if (z === 1) root.style.removeProperty('--z'); else root.style.setProperty('--z', z);
+    rules.forEach(function (x) { var want = z === 1 ? x[1] : x[2] ? 'all' : 'not all'; if (x[0].media.mediaText !== want) x[0].media.mediaText = want; });
+  }
+  deskFit();
+  window.addEventListener('resize', deskFit);
   window.addEventListener('hashchange', route);
   setWidth();
   // An embedding Dobby passes the meal planner address as ?fit=...: keep it in the settings, then drop it from the address.

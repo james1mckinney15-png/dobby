@@ -52,7 +52,7 @@
     var h = '<article class="jc need' + fl(r) + '" id="c-' + id + '"><h3>' + esc(r.n) + '</h3><p class="ln">' + esc(plain(r.line || r.why) || 'Needs your answer.') + '</p>';
     if (r.shots && r.shots.length) h += '<div class="shots">' + r.shots.map(function (x, i) { return '<button type="button" class="th" data-shot="' + esc(x) + '" aria-label="Screenshot ' + (i + 1) + '"><img alt="" loading="lazy" referrerpolicy="no-referrer" src="' + shot(x) + 'w480"><span>Screenshot</span></button>'; }).join('') + '</div>';
     if (s === 'sent') return h + '<p class="sent">Sent to Dobby</p></article>';
-    if (ch != null) return h + '<textarea class="chg" data-chg="' + id + '" placeholder="What to change">' + esc(ch) + '</textarea><div class="acts"><button class="pri" data-go="change" data-t="' + id + '">Send</button><button class="sec" data-x="' + id + '">Cancel</button></div></article>';
+    if (ch != null) return h + '<textarea class="chg" aria-label="What to change" data-chg="' + id + '" placeholder="What to change…">' + esc(ch) + '</textarea><div class="acts"><button class="pri" data-go="change" data-t="' + id + '">Send</button><button class="sec" data-x="' + id + '">Cancel</button></div></article>';
     var chg = '<button class="sec" data-chgo="' + id + '">Change it</button>', no = s === 'later' ? '' : '<button class="sec" data-go="later" data-t="' + id + '">Not now</button>';
     return h + (s === 'later' ? '<p class="park">Not now</p>' : '') + '<div class="acts"><button class="pri' + (J.pre === 'ship' && J.flash === r.id ? ' hint' : '') + '" data-go="' + (r.ask === 'review' ? 'ship' : 'yes') + '" data-t="' + id + '">' + (r.ask === 'review' ? 'Ship it' : 'Yes') + '</button>' + (r.ask === 'review' ? chg : no || chg) + '</div></article>';
   }
