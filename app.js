@@ -394,4 +394,5 @@
   if (jobs) mistyCard();
   if (DobbyLink.key()) DobbyLink.start().then(function () { askJobs().catch(function () {}); });
   route(false);
+  refreshFrames();   // cold open counts as an open: Workout sends today's numbers to the planner (ticket 2121)
 })();
