@@ -19,7 +19,9 @@
   // Is a plan item part of the plan on that date?
   function live(it, iso) { return (!it.from || iso >= it.from) && (!it.until || iso < it.until); }
   function xId(name) { var k = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); return k ? 'x-' + k : ''; }
-  function save() { S.save(); if (window.Sync) Sync.push(); }
+  var fitT = null;
+  // the meal planner hears of an edit once the typing pauses (FitLink skips numbers that did not change)
+  function save() { S.save(); if (window.Sync) Sync.push(); clearTimeout(fitT); fitT = setTimeout(function () { if (window.FitLink) FitLink.send(false); }, 1500); }
   function go(h) { location.hash = '#/hlog' + (h ? '/' + h : ''); }
 
   // ---------- what is on a date ----------

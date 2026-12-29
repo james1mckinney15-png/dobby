@@ -103,7 +103,7 @@
     if (diff === 'Very easy' && weighted && !light) return up();
     if (light && t.reps >= 12) return up();
     n.reps++;
-    if (diff === 'Easy' || (diff === 'Very easy' && !weighted)) n.sets = Math.max(t.sets, Math.min(4, t.sets + 1));
+    if (diff === 'Easy' || diff === 'Very easy') n.sets = Math.max(t.sets, Math.min(4, t.sets + 1));
     return n;
   }
   // the lifting target for iso, from what she did before it; null with no history
@@ -178,15 +178,21 @@
     var S = root.Store, st = S.get(), M = root.Measure;
     return { st: st, who: S.who(), kg: M.latestKg(), rest: +st.profile.rest || +st.settings.rest || 60 };
   }
+  // The logs that happened on iso: as in hlog.js, a move skipped or removed for that date is not done, sets or no sets.
+  function didLogs(st, iso) {
+    return st.logs.filter(function (l) {
+      return dayOf(l) === iso && !(st.edits || []).some(function (x) { return x.date === iso && x.ex === l.ex && (x.kind === 'skip' || x.kind === 'remove'); });
+    });
+  }
   function dayBurned(iso) {
     var i = inputs(); if (!(i.kg > 0)) return null;
-    return Math.round(burned(i.st.logs.filter(function (l) { return dayOf(l) === iso; }), byId, i.kg, i.rest));
+    return Math.round(burned(didLogs(i.st, iso), byId, i.kg, i.rest));
   }
   function dayTarget(iso) {
     var i = inputs(), p = i.st.profile, f = i.st.food, M = root.Measure;
     return dayNumbers({ who: i.who, sex: p.sex || (i.who === 'drew' ? 'm' : 'f'), kg: i.kg, cm: M.heightCm(), age: M.ageOn(iso),
       activity: f.activity, goal: f.goal, bf: f.bf,
-      burned: i.kg > 0 ? burned(i.st.logs.filter(function (l) { return dayOf(l) === iso; }), byId, i.kg, i.rest) : 0 });
+      burned: i.kg > 0 ? burned(didLogs(i.st, iso), byId, i.kg, i.rest) : 0 });
   }
 
   var api = { DIFFS: DIFFS, met: met, burned: burned, resting: resting, floorFor: floorFor, target: target, split: split, dayNumbers: dayNumbers,

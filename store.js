@@ -128,7 +128,25 @@
     add(state.skips, cleanSkips(o.skips), function (x) { return x.date + '|' + x.day; });
     try { localStorage.setItem(KEY, JSON.stringify(state)); localStorage.setItem(DONE, '1'); } catch (e) {} // no room: tried again next open
   }
-  if (who === 'drew') importOld();
+  // His old weekly plan and profile come over once too, only where nothing is entered here. A mark of its own: phones
+  // that already brought the logs over still get these.
+  function importOldSetup() {
+    var DONE = 'wk-drew-setup-imported', o;
+    if (box('localStorage', DONE)) return;
+    try { o = JSON.parse(localStorage.getItem('workout-app-v1-drew') || 'null'); } catch (e) { return; }
+    if (!o || typeof o !== 'object') return;
+    var p = o.profile || {}, sameUnits = ((o.settings && o.settings.units) || 'lb') === (state.settings.units || 'lb');
+    ['name', 'weight', 'height', 'age', 'birth', 'sex'].forEach(function (k) {
+      if ((k === 'weight' || k === 'height') && !sameUnits) return; // the old number would mean something else
+      if (!state.profile[k] && p[k]) state.profile[k] = p[k];
+    });
+    cleanProfile(state.profile);
+    function empty(plan) { return !plan.saved.length && plan.workouts.every(function (w) { return !w.items.length; }); }
+    var old = normPlan(o.plan);
+    if (empty(state.plan) && !empty(old)) state.plan = old;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); localStorage.setItem(DONE, '1'); } catch (e) {}
+  }
+  if (who === 'drew') { importOld(); importOldSetup(); }
   var listeners = [];
   function save() {
     if (!KEY) return; // nobody picked yet: never write anything
