@@ -526,6 +526,9 @@
     function grow() { say.style.height = ''; say.style.height = Math.min(132, Math.max(48, say.scrollHeight)) + 'px'; }
     function doSend() { var t = say.value.trim(); if (!t || !o.onSend) return; say.value = ''; grow(); o.onSend(t); }
     say.addEventListener('input', grow);
+    // Pressing the strip must not blur the typing box first: the keyboard would close, the strip move and the tap miss.
+    stripEl.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    stripEl.addEventListener('click', function () { say.blur(); });
     stripEl.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); api.openHistory(); } });
     root.addEventListener('click', function (e) {
       var b = e.target.closest('[data-elc]'); if (!b) return;

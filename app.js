@@ -53,28 +53,30 @@
 
   // ---------- menu ----------
   var MENU = [['today', '📅', 'Today'], ['body', '🧍', 'Body'], ['quick', '⚡', 'Quick select'], ['workouts', '🏋️', 'Workouts A–Z'], ['stretches', '🧘', 'Stretches A–Z'], ['plan', '🗓️', 'My plan'], ['progress', '📈', 'Tracking'], ['food', '🍽️', 'Food'], ['settings', '⚙️', 'Settings']];
+  // The Health menu shows only these two; the other pages above keep their routes (and titles) but left the menu.
+  var PAGES = [['hlog', '📖', 'Workout log'], ['measure', '⚖️📏', 'Measurements']];
   // One Dobby app (ticket 1909 part 4): Meals and Budget are built-in tabs next to the Health pages, all from the three-line menu.
   var ME = window.ME, JOBS = !!(ME.jobs && window.DobbyJobs), DOBBY = ['dobby', '🧝', 'Dobby'];
   var EMB = !!window.EMB; // ?owner=drew: only the Workout pages, no chat, no Meals or Budget
   // The planner page's own sections (its TABS / PTABS keys), shown inside the app; def = the one a bare #/meals or #/budget opens.
   var SECS = {
-    meals: { name: 'Meals', def: 'check', list: [['check', '🍽️', 'Dinner check'], ['meals', '🥘', 'Week\'s meals'], ['list', '🛒', 'Shopping list'], ['food', '📒', 'Food log']] },
-    budget: { name: 'Budget', def: 'home', list: [['misty', '❓', 'Misty\'s question'], ['home', '🏠', 'Home'], ['accounts', '🏦', 'Accounts'], ['spending', '💸', 'Spending'], ['cats', '🗂️', 'Budget amounts'], ['charges', '🧾', 'Charges'], ['save', '🐷', 'Bill savings'], ['rules', '📏', 'Rules'], ['new', '🏷️', 'Uncategorized'], ['alerts', '🔔', 'Alerts'], ['recalc', '🔄', 'Recalc'], ['info', 'ℹ️', 'Information']] }
+    meals: { name: 'Meals', def: 'meals', list: [['meals', '🥘', 'Meal plan'], ['list', '🛒', 'Shopping list'], ['food', '📒', 'Food log']] },
+    budget: { name: 'Budget', def: 'home', list: [['home', '🏠', 'Home'], ['accounts', '🏦', 'Accounts'], ['spending', '💸', 'Spending'], ['charges', '🧾', 'Charges'], ['save', '🐷', 'Bill savings'], ['new', '🏷️', 'Uncategorized'], ['alerts', '🔔', 'Alerts'], ['info', 'ℹ️', 'Information']] }
   };
   function secOf(which, k) { return SECS[which] ? SECS[which].list.filter(function (s) { return s[0] === k; })[0] : null; }
-  var HEALTH = MENU.map(function (m) { return m[0]; }).concat(['group', 'area', 'log', 'do']); // every route that belongs to Workout
+  var HEALTH = PAGES.concat(MENU).map(function (m) { return m[0]; }).concat(['group', 'area', 'log', 'do']); // every route that belongs to Health
   function link(m, active) { return '<a href="#/' + m[0] + '" class="' + (m[0] === active ? 'on' : '') + '"><span class="i" aria-hidden="true">' + m[1] + '</span>' + m[2] + '</a>'; }
-  // Headings (Meals, Budget, Workout, More apps) only fold open or shut, one at a time; the one holding the page showing now starts open.
+  // Headings (Meals, Budget, Health, More apps) only fold open or shut, one at a time; the one holding the page showing now starts open.
   function menuHtml(active, withDobby) {
-    var pages = MENU.map(function (m) { return link(m, active); }).join('');
-    if (EMB) return '<div class="navlinks"><div class="navhd">Workout</div>' + pages + '</div>';
+    var pages = PAGES.map(function (m) { return link(m, active); }).join('');
+    if (EMB) return '<div class="navlinks"><div class="navhd">Health</div>' + pages + '</div>';
     var fold = function (k, name, open, items) {
       return '<button type="button" class="navsec' + (open ? ' open' : '') + '" data-sec="' + k + '" aria-expanded="' + open + '" aria-controls="nav-' + k + '">' + name + ' <span aria-hidden="true">▾</span></button>' +
         '<div class="navsub" id="nav-' + k + '"' + (open ? '' : ' hidden') + '>' + items + '</div>';
     };
     return '<div class="navlinks">' + (withDobby ? link(DOBBY, active) : '') +
       Object.keys(SECS).map(function (w) { return fold(w, SECS[w].name, active.split('/')[0] === w, SECS[w].list.map(function (s) { return link([w + '/' + s[0], s[1], s[2]], active); }).join('')); }).join('') +
-      fold('workout', 'Workout', HEALTH.indexOf(active) >= 0, pages) +
+      fold('workout', 'Health', HEALTH.indexOf(active) >= 0, pages) +
       (ME.more.length ? fold('more', 'More apps', false, ME.more.map(function (n) { return '<span class="soon">' + esc(n) + '<em>Coming soon</em></span>'; }).join('')) : '') + '</div>';
   }
   function wireMenu() {
@@ -93,7 +95,7 @@
       wireMenu();
       return;
     }
-    var at = active.split('/'), cur = secOf(at[0], at[1]) || MENU.filter(function (m) { return m[0] === active; })[0] || MENU[0];
+    var at = active.split('/'), cur = secOf(at[0], at[1]) || PAGES.concat(MENU).filter(function (m) { return m[0] === active; })[0] || PAGES[0];
     // Phone: one "Menu" button on top opens the tabs and pages as a 3-across grid. Computer: the left rail as before.
     $('#rail').innerHTML = '<button type="button" class="navbtn" id="navBtn" aria-expanded="false"><span class="i" aria-hidden="true">' + cur[1] + '</span><span class="nt">' + cur[2] + '</span><span class="nm">☰ Menu</span></button>' + menuHtml(active, true);
     $('#navBtn').onclick = function () { var o = $('#app').classList.toggle('navopen'); this.setAttribute('aria-expanded', o); };
@@ -136,7 +138,10 @@
 
   // ---------- exercise page (right side) ----------
   function logsFor(id) { return st().logs.filter(function (l) { return l.ex === id; }).sort(function (a, b) { return E.toDay(a.date) - E.toDay(b.date) || (a.t || 0) - (b.t || 0); }); }
-  function planItem(id) { var w = st().plan.workouts; for (var i = 0; i < w.length; i++) for (var j = 0; j < w[i].items.length; j++) if (w[i].items[j].ex === id) return w[i].items[j]; return null; }
+  // Plan items are never deleted once they have a history: 'until' ends them, 'from' says when they began.
+  function current(it) { return !it.until || today() < it.until; }
+  function onDate(it, date) { return date ? (!it.from || date >= it.from) && (!it.until || date < it.until) : current(it); }
+  function planItem(id) { var w = st().plan.workouts; for (var i = 0; i < w.length; i++) for (var j = 0; j < w[i].items.length; j++) if (w[i].items[j].ex === id && current(w[i].items[j])) return w[i].items[j]; return null; }
   function ctxFor(ex, sets, when) {
     var pi = planItem(ex.id);
     return { eq: st().eq, units: units(), profile: st().profile, today: when || today(), sets: sets || (pi && pi.sets) || (ex.kind === 'stretch' ? 2 : 3), range: (pi && pi.range) || ex.reps };
@@ -146,7 +151,7 @@
   function nextDate(d) { var td = today(), k = (d - new Date(E.toDay(td)).getDay() + 7) % 7; return addDays(td, k || 7); }
   // The day she will next do routine d: today if it is today's routine and not logged yet.
   function whenFor(d) { var td = today(); return d === new Date().getDay() && dayDone(d, td).n < dayItems(d).length ? td : nextDate(d); }
-  function nextFor(id) { var best = null; ORDER.forEach(function (d) { if (routine(d).items.some(function (it) { return it.ex === id; })) { var n = nextDate(d); if (!best || n < best) best = n; } }); return best || addDays(today(), 2); }
+  function nextFor(id) { var best = null; ORDER.forEach(function (d) { if (routine(d).items.some(function (it) { return it.ex === id && current(it); })) { var n = nextDate(d); if (!best || n < best) best = n; } }); return best || addDays(today(), 2); }
   function skipped(iso) { return (st().skips || []).some(function (x) { return x.date === iso; }); }
   // ---------- day routines ----------
   function routine(d) { return st().plan.workouts[d]; }
@@ -154,8 +159,8 @@
   // A log counts for the day it was meant for (a missed day made up later counts for the missed day).
   function loggedOn(id, date) { return st().logs.some(function (l) { return l.ex === id && (l.lateFor || l.date) === date; }); }
   function lateOn(date) { return st().logs.some(function (l) { return l.lateFor === date; }); }
-  function dayItems(d) { return routine(d).items.filter(function (it) { return BY[it.ex]; }); }
-  function dayDone(d, date) { var its = dayItems(d); return { n: its.filter(function (it) { return loggedOn(it.ex, date); }).length, of: its.length }; }
+  function dayItems(d, date) { return routine(d).items.filter(function (it) { return BY[it.ex] && onDate(it, date); }); }
+  function dayDone(d, date) { var its = dayItems(d, date); return { n: its.filter(function (it) { return loggedOn(it.ex, date); }).length, of: its.length }; }
   function dayList(ds) { ds = ds.slice().sort(function (a, b) { return ORDER.indexOf(a) - ORDER.indexOf(b); }).map(function (d) { return FULL[d]; }); return ds.length > 1 ? ds.slice(0, -1).join(', ') + ' and ' + ds[ds.length - 1] : ds[0] || ''; }
   // Short "what to do" line: sets x reps at weight.
   function presc(ex, r) {
@@ -201,20 +206,23 @@
     var what = ex.load === 'time' ? 'timed hold' : ex.load === 'reps' ? 'reps' : ex.load === 'band' ? 'band' : ex.load === 'hold' ? 'hold' : 'weight';
     return k + ' · ' + (EQUIP[ex.equip] || ex.equip) + ' · ' + what + (ex.level === 'advanced' ? ' · advanced' : '');
   }
+  function picsHTML(ex) {
+    var pics = '';
+    if (ex.img) pics = '<div class="panels"><figure class="panel"><span class="badge">1</span><img data-img="' + ex.img[0] + '" alt="Start position"><figcaption>Start here.</figcaption></figure><figure class="panel"><span class="badge">2</span><img data-img="' + ex.img[1] + '" alt="Squeeze position"><figcaption>Squeeze here, then return slowly.</figcaption></figure></div>';
+    else if (ex.fig) pics = '<div id="figpanels"></div>';
+    return pics + (pics ? '<button type="button" class="btn sec sm play" id="playBtn">▶ Play</button><div id="animBox" hidden></div>' : '');
+  }
   function exerciseHTML(ex) {
     var chips = ex.primary.map(function (g) { return '<a class="chip p" href="#/group/' + g + '">' + esc(gname(g)) + '</a>'; }).join('') +
       ex.secondary.map(function (g) { return '<a class="chip" href="#/group/' + g + '">' + esc(gname(g)) + '</a>'; }).join('');
     var has = logsFor(ex.id).length, r = rec(ex, null, has && logsFor(ex.id).slice(-1)[0].date === today() ? nextFor(ex.id) : today());
-    var pics = '';
-    if (ex.img) pics = '<div class="panels"><figure class="panel"><span class="badge">1</span><img data-img="' + ex.img[0] + '" alt="Start position"><figcaption>Start here.</figcaption></figure><figure class="panel"><span class="badge">2</span><img data-img="' + ex.img[1] + '" alt="Squeeze position"><figcaption>Squeeze here, then return slowly.</figcaption></figure></div>';
-    else if (ex.fig) pics = '<div id="figpanels"></div>';
     var steps = (ex.steps || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('');
     var tips = (ex.tips || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('');
     var logBtn = ex.kind === 'stretch' ? '' : '<a class="btn sec" href="#/log/' + ex.id + '">' + 'Log' + '</a>';
     return '<h1>' + esc(ex.name) + '</h1><div class="muted small">' + esc(equipLine(ex)) + (ex.sides ? ' · each side' : '') + '</div>' +
       '<div class="chips">' + chips + '</div>' +
       (ex.primer ? '<p>' + esc(ex.primer) + '</p>' : '') +
-      pics + (pics ? '<button type="button" class="btn sec sm play" id="playBtn">▶ Play</button><div id="animBox" hidden></div>' : '') +
+      picsHTML(ex) +
       '<div class="row" style="margin:10px 0"><button type="button" class="btn" id="addPlan">＋ Add</button>' + logBtn + '</div>' +
       ((has || ex.kind === 'stretch') ? '<div class="presc">Next time: ' + esc(presc(ex, r)) + badges(r) + '</div><div class="' + tipClass(r) + '">' + esc(r.msg) + '</div>' + (has ? sideTipHtml(ex) : '') : '') +
       '<h2>How to do it</h2><ol class="steps">' + steps + '</ol>' + (tips ? '<h3>Tips</h3><ul>' + tips + '</ul>' : '') +
@@ -259,7 +267,7 @@
       $('#okAdd', sh).onclick = function () {
         if (!pick.length) { toast('Pick at least one day.'); return; }
         var added = 0;
-        pick.forEach(function (d) { var w = routine(d); ids.forEach(function (id) { if (!w.items.some(function (it) { return it.ex === id; })) { w.items.push({ ex: id, sets: BY[id].kind === 'stretch' ? 2 : 3 }); added++; } }); });
+        pick.forEach(function (d) { var w = routine(d); ids.forEach(function (id) { if (!w.items.some(function (it) { return it.ex === id && current(it); })) { w.items.push({ ex: id, sets: BY[id].kind === 'stretch' ? 2 : 3, from: today() }); added++; } }); });
         s.settings.lastDays = pick.slice();
         if (!s.plan.start) s.plan.start = today();
         S.save(); closeSheet(); toast(added ? 'Added to ' + dayList(pick) + '.' : 'Already on ' + dayList(pick) + '.');
@@ -507,22 +515,10 @@
         '<div id="qnote" class="tip" hidden></div></div>' : '') +
       ids.map(function (id, i) { return BY[id] ? exCard(BY[id], i, opts.sets && opts.sets[id], opts.test, draft.v) : ''; }).join('') +
       '<div id="xbox">' + (draft.x || []).map(xCard).join('') + '</div>' +
-      '<div class="card" id="xadd"><button class="btn sec" id="xopen" type="button">＋ Add workout</button><div id="xform" hidden><label class="field">Workout name<input id="xname" list="xlist" maxlength="40" autocomplete="off" placeholder="Any workout, even one not in your plan"></label>' +
-      '<datalist id="xlist">' + xNames().concat(WORKOUTS.map(function (e) { return e.name; })).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
-      '<div class="row"><button class="btn sm" id="xgo" type="button">Open it</button><button class="btn sec sm" id="xcancel" type="button">Cancel</button></div></div></div>' +
+      '<a class="btn sec" id="xopen" href="#/add">＋ Add workout</a>' +
       (quick ? offBox('offDay2') : offBox('offDay')) +
       '<p class="safety">Stop if it hurts, and check your form.</p><div class="row"><button class="btn" id="saveW">Save workout</button><button class="btn sec" id="clrW">Clear</button></div>';
     function persist() { saveDraft(key, { date: today(), v: collect(main), x: collectX(main), off: $('#offDay').checked }); }
-    function openExtra() {
-      var nm = $('#xname').value.replace(/\s+/g, ' ').trim().slice(0, 40);
-      if (!xId(nm)) { toast('Type the workout\'s name first.'); $('#xname').focus(); return; }
-      if (collectX(main).some(function (x) { return xId(x.name) === xId(nm); })) { toast(nm + ' is already open below.'); return; }
-      $('#xbox').insertAdjacentHTML('beforeend', xCard({ name: nm }));
-      $('#xname').value = ''; $('#xform').hidden = true; $('#xopen').hidden = false;
-      var c = $('#xbox').lastElementChild; $('.w', c).focus(); c.scrollIntoView({ block: 'center' });
-      persist();
-    }
-    $('#xname').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); openExtra(); } };
     // Fill every set with the planned numbers and tick it. Returns the moves that still need her own numbers.
     function fillPlanned() {
       var need = [];
@@ -564,9 +560,6 @@
       persist();
     };
     main.onclick = function (e) {
-      if (e.target.id === 'xopen') { e.target.hidden = true; $('#xform').hidden = false; $('#xname').focus(); return; }
-      if (e.target.id === 'xcancel') { $('#xname').value = ''; $('#xform').hidden = true; $('#xopen').hidden = false; return; }
-      if (e.target.id === 'xgo') { openExtra(); return; }
       if (e.target.classList.contains('xrm')) {
         var xc = e.target.closest('.xcard'), typed = $$('input.r, input.w', xc).some(function (x) { return String(x.value).trim(); });
         if (typed && !confirm('Remove ' + xc.getAttribute('data-x') + ' and what you typed for it?')) return;
@@ -592,12 +585,14 @@
       }
     };
     // Weight typed on a set carries down to the later sets that are still empty.
-    main.addEventListener('change', function (e) {
+    var carry = function (e) {
       var w = e.target; if (!w.classList || !w.classList.contains('w') || w.tagName !== 'INPUT' || !(parseFloat(w.value) > 0)) return;
       var rowsW = $$('tr[data-s]', w.closest('table')), i = rowsW.indexOf(w.closest('tr'));
       rowsW.slice(i + 1).forEach(function (x) { var wx = $('.w', x); if (wx && !String(wx.value).trim()) wx.value = w.value; });
       persist();
-    });
+    };
+    main.addEventListener('change', carry);
+    cleanups.push(function () { main.removeEventListener('change', carry); }); // never let this page's handler run on the next one
     $('#clrW').onclick = function () { if (confirm('Clear what you typed on this page?')) { localStorage.removeItem(draftKey(key)); route(); } };
     $('#saveW').onclick = function () {
       var v = collect(main), bad = '', oneSide = null, savedIds = [], pending = [], late = opts.lateFor || undefined, off = $('#offDay').checked || undefined;
@@ -654,11 +649,109 @@
     if (!dayItems(d).length) return go('plan/' + d);
     // forIso: a missed day she is making up now (must be an earlier date on the same weekday)
     if (forIso && !(/^\d{4}-\d\d-\d\d$/.test(forIso) && forIso < td && new Date(E.toDay(forIso)).getDay() === d)) forIso = '';
-    var sets = {}; w.items.forEach(function (it) { sets[it.ex] = it.sets; });
+    var its = w.items.filter(current), sets = {}; its.forEach(function (it) { sets[it.ex] = it.sets; });
     var lateBy = forIso ? E.daysBetween(forIso, td) : 0;
-    var forDate = forIso || td, already = w.items.some(function (it) { return loggedOn(it.ex, forDate); });
-    sessionPage(dayTitle(d) + (forIso ? ' (for ' + niceDate(forIso) + ', ' + lateBy + (lateBy === 1 ? ' day' : ' days') + ' late)' : ''), w.items.map(function (it) { return it.ex; }), 'w-' + wid + (forIso ? '-' + forIso : ''), { sets: sets, when: 'next ' + FULL[d] + ' (' + niceDate(nextDate(d)) + ')', nextIso: nextDate(d), lateFor: forIso || '', quick: !already });
+    var forDate = forIso || td, already = its.some(function (it) { return loggedOn(it.ex, forDate); });
+    sessionPage(dayTitle(d) + (forIso ? ' (for ' + niceDate(forIso) + ', ' + lateBy + (lateBy === 1 ? ' day' : ' days') + ' late)' : ''), its.map(function (it) { return it.ex; }), 'w-' + wid + (forIso ? '-' + forIso : ''), { sets: sets, when: 'next ' + FULL[d] + ' (' + niceDate(nextDate(d)) + ')', nextIso: nextDate(d), lateFor: forIso || '', quick: !already });
   };
+
+  // ---------- calendar: any move on any date, past or future ----------
+  // A move she picks waits in st().added with her typed sets; once saved with reps it is an ordinary extra log,
+  // so planned workouts, past logs and weight advice are never touched.
+  var calMonth = null;
+  function addedOn(iso) { return (st().added || []).filter(function (a) { return a.date === iso; }); }
+  function extrasOn(iso) { return st().logs.filter(function (l) { return l.extra && (l.lateFor || l.date) === iso; }); }
+  function calendarPage() {
+    var main = $('#main'), td = today();
+    if (!calMonth) calMonth = td.slice(0, 7);
+    var y = +calMonth.slice(0, 4), m = +calMonth.slice(5, 7) - 1, first = new Date(y, m, 1), n = new Date(y, m + 1, 0).getDate();
+    var cells = ORDER.map(function (d) { return '<span class="calh">' + DAYS[d] + '</span>'; }).join('');
+    for (var b = (first.getDay() + 6) % 7; b > 0; b--) cells += '<span></span>';
+    for (var d = 1; d <= n; d++) {
+      var iso = calMonth + '-' + String(d).padStart(2, '0'), has = addedOn(iso).length || extrasOn(iso).length;
+      cells += '<a class="cald' + (iso === td ? ' today' : '') + (has ? ' has' : '') + '" href="#/add/' + iso + '" aria-label="' + esc(niceDate(iso)) + (has ? ', has workouts' : '') + '">' + d + '</a>';
+    }
+    main.innerHTML = '<h1>Pick a date</h1><div class="card"><div class="calnav"><button type="button" class="btn sec" data-m="-1" aria-label="Previous month">‹</button><b>' +
+      esc(first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })) + '</b><button type="button" class="btn sec" data-m="1" aria-label="Next month">›</button></div><div class="cal">' + cells + '</div></div>' +
+      '<button type="button" class="btn sec" id="calback">Back</button>';
+    main.onclick = function (e) {
+      if (e.target.id === 'calback') { history.back(); return; }
+      var b = e.target.closest('button[data-m]'); if (!b) return;
+      var t = new Date(y, m + +b.getAttribute('data-m'), 1);
+      calMonth = E.isoDay(t.getTime()).slice(0, 7); calendarPage();
+    };
+  }
+  function datePage(iso) {
+    var main = $('#main');
+    calMonth = iso.slice(0, 7);
+    var seen = {}, moves = [];
+    xNames().sort().concat(ALL.filter(function (e) { return e.kind !== 'cardio'; }).sort(byName).map(function (e) { return e.name; })).forEach(function (n) { var k = xId(n); if (k && !seen[k]) { seen[k] = 1; moves.push(n); } });
+    moves.sort(function (a, b) { return a.localeCompare(b); });
+    main.innerHTML = '<h1>' + esc(niceDate(iso)) + '</h1><div class="row"><a class="btn sec" href="#/add">‹ Calendar</a></div><div id="dents"></div>' +
+      '<label class="field">Find<input id="pfind" type="search" maxlength="40" autocomplete="off"></label><button type="button" class="btn sm" id="pown" hidden></button>' +
+      '<div class="card" id="plist">' + moves.map(function (n) { return '<button type="button" class="pmove" data-n="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>';
+    function draw() {
+      $('#dents').innerHTML = addedOn(iso).map(function (a) {
+        return '<div class="card dent" data-id="' + a.id + '"><div class="row" style="justify-content:space-between"><b>' + esc(a.name) + '</b><button type="button" class="btn warn sm" data-act="rm">Remove</button></div>' +
+          xTable(a.sets, true) + '<div class="row" style="margin-top:8px"><button type="button" class="btn" data-act="save">Save</button></div></div>';
+      }).join('') + extrasOn(iso).map(function (l) {
+        return '<div class="card dent" data-id="' + l.id + '"><div class="row" style="justify-content:space-between"><b>' + esc(l.name) + '</b><span class="good small">✓ Saved</span></div><div class="small">' + esc(xText(l)) + '</div>' +
+          '<div class="xed"></div><div class="row xbtns" style="margin-top:8px"><button type="button" class="btn sec sm" data-act="edit">Edit</button><button type="button" class="btn warn sm" data-act="del">Delete</button></div></div>';
+      }).join('');
+    }
+    function entry(el) { var id = el.closest('.dent').getAttribute('data-id'); return addedOn(iso).concat(extrasOn(iso)).filter(function (x) { return x.id === id; })[0]; }
+    // Keep what she has typed on the not-yet-saved cards.
+    function keep() {
+      $$('.dent', main).forEach(function (c) { var a = addedOn(iso).filter(function (x) { return x.id === c.getAttribute('data-id'); })[0]; if (a) a.sets = xSets($('table', c)).map(function (s) { return { w: s.w, r: s.r }; }); });
+      S.save();
+    }
+    function pushed() { if (window.Sync) Sync.push(); }
+    function add(name) {
+      var a = addedOn(iso).filter(function (x) { return xId(x.name) === xId(name); })[0];
+      if (!a) { a = { id: S.uid(), date: iso, name: name, sets: [] }; st().added = (st().added || []).concat([a]); S.save(); pushed(); draw(); }
+      $('#pfind').value = ''; $('#pown').hidden = true; $$('.pmove', main).forEach(function (b) { b.hidden = false; });
+      var c = $('.dent[data-id="' + a.id + '"]', main); c.scrollIntoView({ block: 'center' });
+      toast(name + ' added.');
+    }
+    function typedName() { return $('#pfind').value.replace(/\s+/g, ' ').trim().slice(0, 40); }
+    draw();
+    main.oninput = function (e) {
+      if (e.target.id === 'pfind') {
+        var q = typedName().toLowerCase();
+        $$('.pmove', main).forEach(function (b) { b.hidden = !!q && b.getAttribute('data-n').toLowerCase().indexOf(q) < 0; });
+        var own = $('#pown'), k = xId(q);
+        own.hidden = !k || !!seen[k]; own.textContent = '＋ Add “' + typedName() + '”';
+        return;
+      }
+      if (e.target.closest('.dent') && !e.target.closest('.xed')) keep();
+    };
+    main.onclick = function (e) {
+      var p = e.target.closest('.pmove');
+      if (p) { add(p.getAttribute('data-n')); return; }
+      if (e.target.id === 'pown') { add(typedName()); return; }
+      var inCard = e.target.closest('.dent'); if (!inCard) return;
+      if (xTableClick(e)) { if (!e.target.closest('.xed')) { keep(); pushed(); } return; }
+      var b = e.target.closest('button[data-act]'); if (!b) return;
+      var act = b.getAttribute('data-act'), x = entry(b); if (!x) return;
+      if (act === 'rm') {
+        if ($$('input', inCard).some(function (i) { return String(i.value).trim(); }) && !confirm('Remove ' + x.name + ' and what you typed for it?')) return;
+        st().added = st().added.filter(function (a) { return a.id !== x.id; }); S.save(); pushed(); draw(); return;
+      }
+      if (act === 'save' || act === 'xsave') {
+        var sets = xClean(xSets($('table', inCard)));
+        if (!sets.length) { toast('Enter reps first.'); return; }
+        if (act === 'save') {
+          st().added = st().added.filter(function (a) { return a.id !== x.id; });
+          st().logs.push({ id: x.id, ex: xId(x.name), name: x.name, extra: true, date: iso, sets: sets, t: Date.now() });
+        } else x.sets = sets;
+        S.save(); pushed(); toast('Saved.'); draw(); return;
+      }
+      if (act === 'del') { if (!confirm('Delete ' + x.name + ' from ' + niceDate(iso) + '?')) return; st().logs = st().logs.filter(function (l) { return l !== x; }); S.save(); pushed(); toast('Entry deleted.'); draw(); return; }
+      if (act === 'edit') { draw(); var c = $('.dent[data-id="' + x.id + '"]', main); $('.xbtns', c).hidden = true; $('.xed', c).innerHTML = xTable(x.sets, true) + '<div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-act="xsave">Save changes</button><button type="button" class="btn sec sm" data-act="xcancel">Cancel</button></div>'; return; }
+      if (act === 'xcancel') draw();
+    };
+  }
+  V.add = function (iso) { setList(null); if (/^\d{4}-\d\d-\d\d$/.test(iso || '')) datePage(iso); else calendarPage(); };
 
   // ---------- today ----------
   function weekStart(ms) { var dt = new Date(E.toDay(E.isoDay(ms))); var back = (dt.getDay() + 6) % 7; dt.setDate(dt.getDate() - back); return dt; }
@@ -667,7 +760,7 @@
     var s = st(), main = $('#main');
     if (!s.settings.welcomed) return welcome();
     var dow = new Date().getDay(), its = dayItems(dow), td = today();
-    var lastDone = s.logs.length ? s.logs[s.logs.length - 1].date : null;
+    var lastDone = s.logs.reduce(function (a, l) { return l.date <= td && l.date > a ? l.date : a; }, '') || null;
     var html = '<h1>Today</h1><p class="muted">' + niceDate(td) + (lastDone ? ' · last workout ' + niceDate(lastDone) : '') + '</p>';
     if (its.length) {
       var dd = dayDone(dow, td), all = dd.n === dd.of;
@@ -680,11 +773,13 @@
     }
     var xToday = s.logs.filter(function (l) { return l.extra && (l.lateFor || l.date) === td; });
     if (xToday.length) html += '<div class="card"><b>Extra workouts today</b>' + xToday.map(function (l) { return '<div class="mv ok"><span class="mk">✓</span><span><a href="#/progress/' + encodeURIComponent(l.ex) + '">' + esc(l.name) + '</a><span class="small presc2">' + esc(xText(l)) + '</span></span></div>'; }).join('') + '<div class="muted small">Tap one to edit or delete it.</div></div>';
+    var waiting = addedOn(td);
+    if (waiting.length) html += '<div class="card"><b>Added today</b>' + waiting.map(function (a) { return '<div class="mv"><span class="mk">○</span><span><a href="#/add/' + td + '">' + esc(a.name) + '</a></span></div>'; }).join('') + '</div>';
     // missed days in the last week: make it up late, or skip it
     var start = s.plan.start || td, miss = [];
     for (var back = 7; back >= 1; back--) {
       var iso0 = addDays(td, -back), d0 = new Date(E.toDay(iso0)).getDay();
-      if (iso0 < start || !dayItems(d0).length) continue;
+      if (iso0 < start || !dayItems(d0, iso0).length) continue;
       var dn0 = dayDone(d0, iso0);
       if (dn0.n < dn0.of) miss.push({ iso: iso0, d: d0, n: dn0.n, of: dn0.of, sk: skipped(iso0), late: back });
     }
@@ -695,7 +790,7 @@
     // this week, Monday first
     var ws = weekStart(Date.now());
     html += '<h2>This week</h2><div class="week">' + ORDER.map(function (d, i) {
-      var dt = new Date(ws); dt.setDate(ws.getDate() + i); var iso = E.isoDay(dt.getTime()), n = dayItems(d).length, st0 = '', cls = 'wd';
+      var dt = new Date(ws); dt.setDate(ws.getDate() + i); var iso = E.isoDay(dt.getTime()), n = dayItems(d, iso).length, st0 = '', cls = 'wd';
       if (iso === td) cls += ' today';
       if (!n) st0 = 'rest';
       else { var dn = dayDone(d, iso); if (dn.n === dn.of) { st0 = lateOn(iso) ? '✓ late' : '✓'; cls += ' done'; } else if (iso > td) st0 = n + ' moves'; else if (skipped(iso)) { st0 = 'skipped'; cls += ' skip'; } else if (dn.n) { st0 = dn.n + '/' + dn.of; cls += ' part'; } else st0 = iso === td ? 'to do' : 'missed'; }
@@ -739,38 +834,37 @@
     var p = st().plan, main = $('#main');
     var d = /^[0-6]$/.test(String(dsel)) ? +dsel : (st().settings.planDay != null ? st().settings.planDay : new Date().getDay());
     st().settings.planDay = d;
-    var w = routine(d);
+    var w = routine(d), shown = w.items.filter(current);
     var html = '<h1>My plan</h1>' +
       '<div class="chips">' + ORDER.map(function (k) { var n = dayItems(k).length; return '<a class="chip' + (k === d ? ' on' : '') + '" href="#/plan/' + k + '">' + DAYS[k] + (n ? ' (' + n + ')' : '') + '</a>'; }).join('') + '</div>' +
       '<div class="card"><h2 style="margin:4px 0">' + FULL[d] + '</h2><input id="dlabel" aria-label="Day name" value="' + esc(w.label || '') + '" placeholder="Day name…" style="width:100%;border:0;border-bottom:1px dashed #ccd;padding:6px 0;font-size:15px" aria-label="Name for ' + FULL[d] + '\'s routine">';
-    if (!w.items.length) html += '<p>No moves on ' + FULL[d] + 's yet.</p><div class="chips"><a class="chip" href="#/quick">Quick select</a><a class="chip" href="#/body">Body map</a><a class="chip" href="#/workouts">A–Z lists</a></div>';
-    html += w.items.map(function (it, ii) { var ex = BY[it.ex]; if (!ex) return ''; var r = rec(ex, it.sets, whenFor(d)); return '<div class="prow" data-i="' + ii + '"><div class="row" style="width:100%"><a style="flex:1;min-width:140px" href="#/' + (ex.kind === 'stretch' ? 'stretches' : 'workouts') + '/' + ex.id + '">' + esc(ex.name) + '</a><span class="row small">Sets <button class="btn sec sm" data-act="minus" aria-label="Fewer sets">−</button><b>' + it.sets + '</b><button class="btn sec sm" data-act="plus" aria-label="More sets">＋</button></span><button class="btn sec sm" data-act="up" aria-label="Move up">↑</button><button class="btn sec sm" data-act="down" aria-label="Move down">↓</button><button class="btn warn sm" data-act="rm" aria-label="Remove">✕</button></div><div class="small muted">Next: ' + esc(presc(ex, r)) + '</div></div>'; }).join('');
-    html += '<div class="row" style="margin-top:10px">' + (w.items.length ? '<a class="btn" href="#/do/d' + d + '">Start ' + FULL[d] + '</a>' : '') +
-      (w.items.length ? '<select id="copyto" class="btn sec" aria-label="Copy this routine to another day"><option value="">Copy to…</option>' + ORDER.filter(function (k) { return k !== d; }).map(function (k) { return '<option value="' + k + '">' + FULL[k] + '</option>'; }).join('') + '</select><button class="btn warn sm" data-act="clear">Clear ' + FULL[d] + '</button>' : '') + '</div></div>';
+    if (!shown.length) html += '<p>No moves on ' + FULL[d] + 's yet.</p><div class="chips"><a class="chip" href="#/quick">Quick select</a><a class="chip" href="#/body">Body map</a><a class="chip" href="#/workouts">A–Z lists</a></div>';
+    html += w.items.map(function (it, ii) { var ex = BY[it.ex]; if (!ex || !current(it)) return ''; var r = rec(ex, it.sets, whenFor(d)); return '<div class="prow" data-i="' + ii + '"><div class="row" style="width:100%"><a style="flex:1;min-width:140px" href="#/' + (ex.kind === 'stretch' ? 'stretches' : 'workouts') + '/' + ex.id + '">' + esc(ex.name) + '</a><span class="row small">Sets <button class="btn sec sm" data-act="minus" aria-label="Fewer sets">−</button><b>' + it.sets + '</b><button class="btn sec sm" data-act="plus" aria-label="More sets">＋</button></span><button class="btn sec sm" data-act="up" aria-label="Move up">↑</button><button class="btn sec sm" data-act="down" aria-label="Move down">↓</button><button class="btn warn sm" data-act="rm" aria-label="Remove">✕</button></div><div class="small muted">Next: ' + esc(presc(ex, r)) + '</div></div>'; }).join('');
+    html += '<div class="row" style="margin-top:10px">' + (shown.length ? '<a class="btn" href="#/do/d' + d + '">Start ' + FULL[d] + '</a>' : '') +
+      (shown.length ? '<select id="copyto" class="btn sec" aria-label="Copy this routine to another day"><option value="">Copy to…</option>' + ORDER.filter(function (k) { return k !== d; }).map(function (k) { return '<option value="' + k + '">' + FULL[k] + '</option>'; }).join('') + '</select><button class="btn warn sm" data-act="clear">Clear ' + FULL[d] + '</button>' : '') + '</div></div>';
     if (p.saved && p.saved.length) html += '<h2>Saved moves (not on a day yet)</h2>' + p.saved.map(function (it, si) { var ex = BY[it.ex]; if (!ex) return ''; return '<div class="row" style="border-top:1px solid #eef0f2;padding:6px 0" data-s="' + si + '"><span style="flex:1">' + esc(ex.name) + '</span><button class="btn sec sm" data-act="sv">Add to ' + DAYS[d] + '</button><button class="btn warn sm" data-act="srm" aria-label="Remove">✕</button></div>'; }).join('');
     html += '<label class="field" style="max-width:220px;margin-top:16px">Start date<input type="date" id="pstart" value="' + esc(p.start || '') + '"></label>';
     main.innerHTML = html;
     $('#pstart').onchange = function () { p.start = this.value; S.save(); };
     $('#dlabel').onchange = function () { w.label = this.value.trim().slice(0, 40); S.save(); };
-    var ct = $('#copyto'); if (ct) ct.onchange = function () { if (this.value === '') return; var k = +this.value, t = routine(k), n = 0; w.items.forEach(function (it) { if (!t.items.some(function (x) { return x.ex === it.ex; })) { t.items.push({ ex: it.ex, sets: it.sets }); n++; } }); S.save(); toast(n ? 'Copied ' + n + (n === 1 ? ' move' : ' moves') + ' to ' + FULL[k] + '.' : FULL[k] + ' already has these moves.'); V.plan(d); };
+    var ct = $('#copyto'); if (ct) ct.onchange = function () { if (this.value === '') return; var k = +this.value, t = routine(k), n = 0; w.items.filter(current).forEach(function (it) { if (!t.items.some(function (x) { return x.ex === it.ex && current(x); })) { t.items.push({ ex: it.ex, sets: it.sets, from: today() }); n++; } }); S.save(); toast(n ? 'Copied ' + n + (n === 1 ? ' move' : ' moves') + ' to ' + FULL[k] + '.' : FULL[k] + ' already has these moves.'); V.plan(d); };
     main.onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return;
       var act = b.getAttribute('data-act');
-      if (act === 'sv' || act === 'srm') { var si = +b.closest('[data-s]').getAttribute('data-s'), it0 = p.saved[si]; if (act === 'sv' && !w.items.some(function (x) { return x.ex === it0.ex; })) w.items.push({ ex: it0.ex, sets: it0.sets || 3 }); p.saved.splice(si, 1); S.save(); V.plan(d); return; }
-      if (act === 'clear') { if (!confirm('Take every move off ' + FULL[d] + '? Your logged history stays.')) return; w.items = []; w.label = ''; S.save(); V.plan(d); return; }
+      if (act === 'sv' || act === 'srm') { var si = +b.closest('[data-s]').getAttribute('data-s'), it0 = p.saved[si]; if (act === 'sv' && !w.items.some(function (x) { return x.ex === it0.ex && current(x); })) w.items.push({ ex: it0.ex, sets: it0.sets || 3, from: today() }); p.saved.splice(si, 1); S.save(); V.plan(d); return; }
+      if (act === 'clear') { if (!confirm('Take every move off ' + FULL[d] + '? Your logged history stays.')) return; w.items.filter(current).forEach(function (it) { it.until = today(); }); w.label = ''; S.save(); V.plan(d); return; }
       var row = b.closest('[data-i]'), i = row ? +row.getAttribute('data-i') : -1; if (i < 0) return;
       if (act === 'minus') w.items[i].sets = Math.max(1, w.items[i].sets - 1);
       else if (act === 'plus') w.items[i].sets = Math.min(8, w.items[i].sets + 1);
-      else if (act === 'up' && i > 0) w.items.splice(i - 1, 0, w.items.splice(i, 1)[0]);
-      else if (act === 'down' && i < w.items.length - 1) w.items.splice(i + 1, 0, w.items.splice(i, 1)[0]);
-      else if (act === 'rm') w.items.splice(i, 1);
+      else if (act === 'up' || act === 'down') { var step = act === 'up' ? -1 : 1, j = i + step; while (w.items[j] && !current(w.items[j])) j += step; if (!w.items[j]) return; var other = w.items[j]; w.items[j] = w.items[i]; w.items[i] = other; }
+      else if (act === 'rm') w.items[i].until = today();
       else return;
       S.save(); V.plan(d);
     };
   };
 
   // ---------- tracking ----------
-  function perWeek(id) { var n = 0; st().plan.workouts.forEach(function (w) { if (w.items.some(function (it) { return it.ex === id; })) n += (w.days || []).length; }); return n || 2; }
+  function perWeek(id) { var n = 0; st().plan.workouts.forEach(function (w) { if (w.items.some(function (it) { return it.ex === id && current(it); })) n += (w.days || []).length; }); return n || 2; }
   function chartSVG(ex, logs) {
     var weighted = ex.load === 'weight';
     var pts = logs.map(function (l) { return { x: E.toDay(l.date), y: weighted ? E.bestE1(l) : Math.max.apply(null, l.sets.map(function (s) { return +s.r || 0; })) }; });
@@ -863,7 +957,14 @@
     var changed = w.adj !== (+f.adj || 0);
     f.adj = w.adj; f.adjOn = w.adjOn; f.note = w.note; S.save(); return changed;
   }
-  if (window.FitLink) FitLink.setCompute(function () { var pl = foodPlan(); return pl && pl.ok ? FD.forPlanner(pl, today()) : null; });
+  // Today's target from the Health tab's math (dinner and lunch with it) once her measurements are in; the old Food plan number until then.
+  // Drew sends nothing without measurements, so the planner keeps his plate at 2x Misty's.
+  if (window.FitLink) FitLink.setCompute(function () {
+    var pl = foodPlan(); if (!pl || !pl.ok) return null;
+    var h = window.HMath && HMath.dayTarget(today()), old = FD.forPlanner(pl, today());
+    if (!h) return MALE ? null : old;
+    return { v: 1, t: h.target, m: h.total, p: old.p, d: old.d, dn: h.dinner, ln: h.lunch };
+  });
   function sendPlanner() { if (window.FitLink) FitLink.send(false); }
   var SHARED_PART = 4400 / 14; // calories in one of the planner's 7 parts of half a dinner (batches run 4,000 to 4,800)
   V.food = function () {
@@ -905,9 +1006,8 @@
         : '<label class="field">Are you breastfeeding?<select id="fgBf"><option value="">Choose one</option>' + opt(FD.BF, f.bf) + '</select></label>') +
       '<p class="muted small">Uses the height and age in Settings (now: ' + (FD.parseHeight(p.height) ? esc(p.height) : 'no height') + ', ' + (p.age ? esc(p.age) + ' years' : 'no age') + '). Set up for a ' + (MALE ? 'man' : 'woman') + ', 19 or older.</p>' +
       '<button class="btn" id="fgSave">Save goal</button></div>';
-    // planner link (Misty only: the planner sizes her share of dinner from these numbers)
-    if (MALE) html += '<h2>Meal planner</h2><div class="card"><p class="muted small">Your daily calories and protein go to the meal planner each time this opens, so your dinner portions follow them. Only the numbers go, never your weight.</p><p class="small" id="fitStat">' + esc(f.linkStatus || '') + '</p></div>';
-    else html += '<h2>Meal planner link</h2><div class="card"><p class="muted small">Sends only your calorie target, usual calories and protein goal to the family meal planner after each weigh-in, never your weight. Drew can send you a setup link that fills in the address.</p>' +
+    // planner link (Misty only: the planner sizes her share of dinner from these numbers; Drew's app says nothing about it)
+    if (!MALE) html +='<h2>Meal planner link</h2><div class="card"><p class="muted small">Sends only your calorie target, usual calories and protein goal to the family meal planner after each weigh-in, never your weight. Drew can send you a setup link that fills in the address.</p>' +
       '<label class="field">Planner link<input id="flU" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(s.settings.fitUrl) + '"></label>' +
       '<label class="field">Password (only if the planner has one)<input id="flK" type="password" value="' + esc(s.settings.fitKey) + '"></label>' +
       '<div class="row"><button class="btn sec" id="flSave">Save and test</button><button class="btn sec" id="flSend">Send now</button></div><p class="small" id="fitStat">' + esc(f.linkStatus || '') + '</p></div>';
@@ -916,7 +1016,7 @@
       var kg = FD.toKg($('#wiW').value, u), d = $('#wiD').value || td;
       if (!kg || kg < 25 || kg > 250) { toast('Type your weight in ' + u + '.'); return; }
       if (d > td) d = td;
-      s.weighins = s.weighins.filter(function (x) { return x.date !== d; }).concat([{ date: d, kg: Math.round(kg * 100) / 100 }]).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+      s.weighins = s.weighins.filter(function (x) { return x.date !== d; }).concat([{ date: d, kg: Math.round(kg * 100) / 100, t: Date.now() }]).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
       S.save(); foodWeekly(); if (window.Sync) Sync.push(); sendPlanner(); toast('Weigh-in saved.'); V.food();
     };
     main.onclick = function (e) {
@@ -1098,17 +1198,21 @@
   // install link: #/key/<key> links this phone to Dobby, then opens the Dobby page
   V.key = function (k) { if (window.DobbyPage && /^[A-Za-z0-9_-]{40,}$/.test(k || '')) { DobbyPage.link(k); toast('Linked to Dobby.'); } location.replace('#/dobby'); };
 
+  // ---------- Health: Workout log (hlog.js) and Measurements (measure.js) ----------
+  V.hlog = function (a, b, c) { setList(null); HLog.render(a, b, c, { BY: BY, ALL: ALL, onLeave: onLeave, mountExercise: mountExercise, picsHTML: picsHTML }); };
+  V.measure = function () { setList(null); Measure.render(); };
+
   // ---------- router ----------
   function go(h) { location.hash = '#/' + h; }
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) {} });
     closeSheet(); $('#main').onclick = null; $('#main').oninput = null; $('#main').onchange = null;
     $('#app').classList.remove('picking');
-    var home = EMB ? 'today' : 'dobby';
+    var home = EMB ? 'hlog' : 'dobby';
     var parts = (location.hash.replace(/^#\/?/, '') || home).split('/').map(decodeURIComponent);
     var v = parts[0];
-    if (v === 'workout' || (EMB && /^(dobby|meals|budget|key|link)$/.test(v))) { v = 'today'; parts = ['today']; }
-    var railKey = { group: 'body', area: 'quick', log: 'today', 'do': 'today', link: 'food', key: 'dobby', 'new': 'jobs', answer: 'jobs' }[v] || v;
+    if (v === 'workout' || (EMB && /^(dobby|meals|budget|key|link)$/.test(v))) { v = home; parts = [home]; }
+    var railKey = { group: 'body', area: 'quick', log: 'today', 'do': 'today', add: 'today', link: 'food', key: 'dobby', 'new': 'jobs', answer: 'jobs' }[v] || v;
     if (!V[v] || (railKey === 'jobs' && !DobbyLink.key())) { v = home; railKey = home; parts = [home]; }
     if (SECS[v]) {   // a bare or unknown section opens the tab's first page, and the address says so
       railKey = v + '/' + okSec(v, parts[1]);
@@ -1122,14 +1226,14 @@
     setTod();
     $('#app').classList.remove('navopen');
     renderRail(railKey);
-    V[v](parts[1], parts[2]);
+    V[v](parts[1], parts[2], parts[3]);
     $('#main').scrollTop = 0;
     // slide the new page in (CSS keyframe on transform/opacity; not View Transitions, which swallow taps)
     if (kept) return;
     var mn = $('#main'); mn.classList.remove('enter'); void mn.offsetWidth; mn.classList.add('enter');
   }
   // short buzz on Android when a page or tab is picked (no-op elsewhere)
-  function buzz() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} }
+  function buzz() { try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {} }
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#rail a, .navbtn, .listbtn')) buzz(); }, true);
   // Esc closes the open sheet or menu (never while typing)
   document.addEventListener('keydown', function (e) {

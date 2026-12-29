@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#20384f">
-<meta name="app-version" content="dobby-24">
+<meta name="app-version" content="dobby-25">
 <meta name="app-clean" content="dobby-chat">
 <meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,6 +17,8 @@
 <meta property="og:title" content="Dobby"><meta property="og:type" content="website"><meta property="og:image" content="og-image.png">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Dobby"><meta name="twitter:image" content="og-image.png">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="hlog.css">
+<link rel="stylesheet" href="measure.css">
 </head>
 <body>
 <div id="app">
@@ -38,6 +40,7 @@ if (EMB) { var vm = document.querySelector('meta[name=app-version]'); if (vm) vm
 <script src="pics.js"></script>
 <script src="data-exercises.js"></script>
 <script src="data-extra.js"></script>
+<script src="library.js"></script>
 <script src="data-body.js"></script>
 <script src="data-map.js"></script>
 <script src="figure.js"></script>
@@ -46,8 +49,12 @@ if (EMB) { var vm = document.querySelector('meta[name=app-version]'); if (vm) vm
 <script src="sync.js"></script>
 <script src="food.js"></script>
 <script src="fitlink.js"></script>
+<script src="health-sync.js"></script>
 <script src="body3d.js"></script>
 <script>if (!EMB) ['wire', 'link', 'castle', 'elf-lab', 'jobs', 'jobs-page', 'dobby'].forEach(function (f) { inc(f + '.js'); });</script>
+<script src="hmath.js"></script>
+<script src="hlog.js"></script>
+<script src="measure.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

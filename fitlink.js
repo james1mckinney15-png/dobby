@@ -1,5 +1,5 @@
 // Sends the daily calorie and protein targets (Misty's, or Drew's in his own Workout pages) to the family meal planner (the McKinney Finances dashboard).
-// Only the targets go: calories, usual calories, protein, the date and who. Weight and goal stay on this phone.
+// Only the targets go: calories (with the dinner and lunch numbers), usual calories, protein, the date and who. Weight and goal stay on this phone.
 // The planner's web address comes from a setup link Drew sends (or is typed on the Food page). It is never part of the app's code.
 (function () {
   'use strict';
@@ -21,7 +21,7 @@
     if (!force && same(p, f.sent)) return Promise.resolve(true);
     if (busy) { f.sendPending = true; return Promise.resolve(false); }
     busy = true; f.sendPending = true;
-    return post(c.url, { kind: 'fit', key: c.key || '', who: who, t: p.t, m: p.m, p: p.p, d: p.d })
+    return post(c.url, { kind: 'fit', key: c.key || '', who: who, t: p.t, m: p.m, p: p.p, d: p.d, dn: p.dn, ln: p.ln })
       .then(function (j) { if (!j || !j.ok) throw new Error(j && j.error || 'failed'); f.sent = p; f.sendPending = false; setStatus('Meal planner updated ' + new Date().toLocaleString() + ': ' + p.t.toLocaleString() + ' calories a day.'); return true; })
       .catch(function (e) { setStatus('Meal planner not updated yet (' + (navigator.onLine ? e.message : 'no signal') + '). It will try again.'); return false; })
       .then(function (ok) { busy = false; S.persist(); return ok; });

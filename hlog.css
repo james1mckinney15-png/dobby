@@ -1,0 +1,78 @@
+/* Workout log screens (hlog.js). Screen shares use dvh, divided by --z for Chrome "Desktop site" (see app.js deskFit). */
+button:active:not(:disabled),.btn:active:not(:disabled),#rail a:active,#app .hl a:active{transform:scale(.95);filter:brightness(.93)}
+.hl a,.hl button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;transition:transform .1s}
+#app .hl a{text-decoration:none;color:var(--text)}
+.hl h1{margin:0;font-size:20px}
+#app .hl .hl-btn,.hl-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:6px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font-weight:600;font-size:16px}
+#app .hl .hl-btn.on{background:#d4a53c;color:#12141c}
+.hl-weekly{max-height:calc(25dvh / var(--z,1));overflow:hidden}
+#app .hl .hl-wk{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px 12px 0 0;background:var(--card);border:1px solid var(--line);font-weight:700;margin-bottom:2px}
+.hl-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+#app .hl .hl-days a{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:14px;font-weight:600}
+#app .hl .hl-days a.on{background:#d4a53c;color:#12141c}
+#app .hl .hl-sel{display:flex;margin:10px 0}
+.hl-month{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px}
+.hl-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
+.hl-h{font-size:13px;color:var(--muted)}
+#app .hl .hl-d{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:48px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:16px}
+.hl-d i{display:block;height:12px;font-style:normal;font-size:13px;line-height:12px;font-weight:700;color:var(--good)}
+.hl-d.dot i::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent2)}
+/* today: the Dobby magic sparkles */
+#app .hl .hl-d.today{border:2px solid #d4a53c;font-weight:800;animation:hl-glow 1.8s ease-in-out infinite}
+.hl-d.today::before,.hl-d.today::after{content:'✦';position:absolute;color:#e0a81e;font-size:13px;line-height:1;text-shadow:0 0 6px #ffd84a;pointer-events:none;animation:hl-twinkle 1.6s ease-in-out infinite}
+.hl-d.today::before{top:1px;left:4px}
+.hl-d.today::after{right:4px;bottom:3px;font-size:10px;animation-delay:.8s}
+@keyframes hl-glow{0%,100%{box-shadow:0 0 4px 1px #ffd84a99}50%{box-shadow:0 0 12px 4px #ffd84a}}
+@keyframes hl-twinkle{0%,100%{opacity:.2;transform:scale(.6) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(35deg)}}
+.hl-months{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:10px}
+/* add button: a quarter of the screen */
+#app .hl .hl-add{display:flex;align-items:center;justify-content:center;width:100%;height:calc(25dvh / var(--z,1) - 8px);margin:0 0 8px;border:3px dashed #d4a53c;border-radius:18px;background:var(--card);font-size:24px;font-weight:800;letter-spacing:.03em}
+/* weekly day */
+#app.hlfull #main{padding-top:8px}
+.hl-block{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:calc(25dvh / var(--z,1) - 8px);margin-bottom:8px;padding:8px 48px;border:1px solid var(--line);border-radius:18px;background:var(--card);text-align:center;overflow:hidden;font-size:18px}
+.hl-block img{max-height:62%;max-width:100%;min-height:0;background:#fff;border-radius:8px}
+.hl-x{flex:0 0 44px;width:44px;height:44px;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center}
+.hl-x span{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border:2px solid #c62f1c;border-radius:6px;background:#fff;color:#c62f1c;font-size:17px;font-weight:800;line-height:1}
+.hl-block .hl-x{position:absolute;top:2px;right:2px}
+.hl-foot .hl-days{margin-top:8px}
+/* day list */
+.hl-title{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.hl-bar{position:relative;margin-bottom:8px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.hl-head{display:flex;align-items:center;gap:4px;padding-right:6px}
+.hl-name{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:58px;padding:8px 10px;border:0;background:none;text-align:left;font-size:17px;font-weight:650}
+.hl-name span{flex:1;min-width:0}
+.hl-name em{font-style:normal;font-size:13px;color:var(--muted)}
+.hl-name i{font-style:normal}.hl-arrow{font-size:20px;transition:transform .15s}.hl-bar.open .hl-arrow{transform:rotate(180deg)}
+.hl-ok{display:none;color:var(--good);font-weight:800}.hl-bar.done .hl-ok{display:inline}
+.hl-bar.skipped .hl-name span{text-decoration:line-through;color:var(--muted)}
+.hl-menu{position:absolute;right:6px;top:54px;z-index:5;display:flex;flex-direction:column;min-width:190px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 8px 24px #0005;overflow:hidden}
+.hl-menu button{min-height:48px;padding:8px 14px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:16px}
+.hl-body{padding:4px 10px 10px}
+.hl-set{display:flex;align-items:flex-end;gap:8px;margin-top:6px}
+.hl-set>b{width:18px;line-height:44px}
+.hl-set label{flex:1;min-width:0;font-size:13px;color:var(--muted)}
+.hl-set input,.hl-set select{display:block;width:100%;min-height:44px;margin-top:2px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#1d2329;font-size:18px}
+.hl-step{display:flex;align-items:center;gap:12px}.hl-step span{flex:1;font-weight:600}.hl-step b{min-width:22px;text-align:center;font-size:18px}
+.hl-step button{width:48px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:22px}
+/* pick list */
+.hl-search{position:sticky;top:-8px;z-index:4;display:flex;align-items:center;gap:8px;margin:-8px -14px 0;padding:8px 14px;background:var(--bg)}
+.hl-search>span{font-size:22px}
+.hl-search input{flex:1;min-width:0;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:#1d2329;font-size:18px}
+#app .hl .hl-row{display:flex;align-items:center;min-height:48px;padding:8px 4px;border-bottom:1px solid var(--line);font-size:17px}
+.hl h2{margin:10px 0 2px;font-size:14px;color:var(--muted);text-transform:uppercase}
+/* exercise page */
+.hl-top{height:calc(14dvh / var(--z,1));display:flex;margin-bottom:8px}
+.hl-choose{width:100%;border:0;border-radius:18px;background:#d4a53c;color:#12141c;font-size:21px;font-weight:800}
+.hl-choose.gone{visibility:hidden}
+.hl-ex h1{margin:4px 0}
+.hl-ex .play{min-height:44px}
+/* undo toast */
+#toast:has(.hl-undo){display:flex;align-items:center;gap:14px;white-space:nowrap}
+.hl-undo{min-height:44px;min-width:64px;border:0;border-radius:10px;background:#d4a53c;color:#12141c;font-weight:700}
+/* math engine lines */
+.hl-kcal{margin:-4px 0 8px;font-size:14px;color:var(--muted)}
+.hl-kcal:empty{display:none}
+.hl-next{margin:10px 0 0;font-weight:700}
+.hl-trend{margin:4px 0 0;font-size:14px;color:var(--muted)}
+.hl-diff{display:block;margin-top:8px;font-size:13px;color:var(--muted)}
+.hl-diff select{display:block;width:100%;min-height:44px;margin-top:2px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#1d2329;font-size:18px}
