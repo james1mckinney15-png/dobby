@@ -60,7 +60,7 @@ window.ME = {
 };
 try { localStorage.removeItem('dobby-tasks'); } catch (e) {}   // left over from dobby-19
 // His Jobs screen only (ticket 0833): no line under 14 px. Here, not in app.css, so Misty's app stays untouched.
-document.head.insertAdjacentHTML('beforeend', '<style>' + ['h2', '.tabs b', '.park', 'label', '.li>span.tag', '.li small', '.li pre', '.upd'].map(function (s) { return '#app.dobbymode .jobs ' + s; }).join() + '{font-size:14px}</style>');
+document.head.insertAdjacentHTML('beforeend', '<style>' + ['h2', '.tabs b', '.park', 'label', '.li>span.tag', '.li small', '.li pre', '.jc pre', '.foc', '.upd'].map(function (s) { return '#app.dobbymode .jobs ' + s; }).join() + '{font-size:14px}</style>');
 // His dark castle look (drew.css) and Back button and wheel (drew.js): Drew's own files, never synced to Misty's app.
 document.documentElement.classList.add('drew');
 document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="drew.css">');

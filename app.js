@@ -56,7 +56,7 @@
   // The Health menu shows only these two; the other pages above keep their routes (and titles) but left the menu.
   var PAGES = [['hlog', '📖', 'Workout log'], ['measure', '⚖️📏', 'Measurements']];
   // One Dobby app (ticket 1909 part 4): Meals and Budget are built-in tabs next to the Health pages, all from the three-line menu.
-  var ME = window.ME, JOBS = !!(ME.jobs && window.DobbyJobs), DOBBY = ['dobby', ME.icon || '🧝', 'Dobby'];
+  var ME = window.ME, JOBS = !!((ME.jobs || ME.jobsPage) && window.DobbyJobs), DOBBY = ['dobby', ME.icon || '🧝', 'Dobby'];
   var EMB = !!window.EMB; // ?owner=drew: only the Workout pages, no chat, no Meals or Budget
   // The planner page's own sections (its TABS / PTABS keys), shown inside the app; def = the one a bare #/meals or #/budget opens.
   var SECS = {
@@ -1204,8 +1204,10 @@
   V.budget = function (sec) { tabPage('budget', sec); };
   if (JOBS) {   // the job box pages (jobs-page.js)
     V.jobs = function (id) { setList(null); DobbyJobs.page(id); };
-    V['new'] = function () { setList(null); DobbyJobs.newPage(); };
-    V.answer = function (id, say) { setList(null); DobbyJobs.answer(id, say); };
+    if (ME.jobs) {   // writing a new job and answering one are Drew's only
+      V['new'] = function () { setList(null); DobbyJobs.newPage(); };
+      V.answer = function (id, say) { setList(null); DobbyJobs.answer(id, say); };
+    }
   }
   // Dobby's colors follow the phone's clock: morning 5-11, noon 11-17, night 17-23, midnight 23-5.
   function tod() { var h = new Date().getHours(); return h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'noon' : h >= 17 && h < 23 ? 'night' : 'midnight'; }

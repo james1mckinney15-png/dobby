@@ -1,5 +1,5 @@
 // Bump VERSION on every release. Keeps a copy of the app on the phone for use with no signal.
-const VERSION = 'dobby-27';
+const VERSION = 'dobby-28';
 const OWN = /^dobby-/;   // this app's caches; other apps on this github.io origin (Misty's Health, VibeCad) keep theirs
 const EXTRA = ['drew.css', 'drew.js'];   // this app's own files (Drew's: his look)
 const FILES = ["LICENSES.txt", "app.css", "app.js", "body3d.js", "castle.js", "data-body.js", "data-exercises.js", "data-extra.js", "data-map.js", "dobby.js", "elf-lab.js", "engine.js", "figure.js", "fitlink.js", "health-sync.js", "hlog.css", "hlog.js", "hmath.js", "food.js", "icon-180.png", "icon-192-maskable.png", "icon-192.png", "icon-48.png", "icon-512-maskable.png", "icon-512.png", "index.html", "jobs-page.js", "jobs.js", "library.js", "link.js", "manifest.webmanifest", "me.js", "measure.css", "measure.js", "og-image.png", "pics-0.bin", "pics-1.bin", "pics-2.bin", "pics-3.bin", "pics-4.bin", "pics-5.bin", "pics-6.bin", "pics.js", "store.js", "sync.js", "ver.js", "wire.js"];

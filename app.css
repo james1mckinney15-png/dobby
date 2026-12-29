@@ -330,6 +330,18 @@ html[data-tod] #app:not(.dobbymode) #rail .navsec{background:var(--dk2);color:#d
 #app.dobbymode .jobs .none{color:var(--mu);padding:14px;text-align:center;background:var(--cd);border:1px dashed var(--bd);border-radius:14px}
 #app.dobbymode .jobs .note{padding:12px 14px;border-radius:14px;background:var(--cd);border:1px solid var(--bd);color:var(--mu)}
 #app.dobbymode .jobs .note.warn{border-color:#5a4a1a;color:#f1d58c}
+#app.dobbymode .jobs .foc{margin:0;text-align:center;color:var(--mu);font-size:13px}
+#app.dobbymode .jobs .jback{align-self:flex-start}
+#app.dobbymode .jobs .cant{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#app.dobbymode .jobs .hand,#app.dobbymode .jobs .last{font-size:14px}
+#app.dobbymode .jobs .jc pre,#app.dobbymode .jobs .li.done pre{margin:0;max-height:calc(40vh / var(--z,1));overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;font-size:13px;line-height:1.45;color:var(--mu)}
+#app.dobbymode .jobs .li.pend{flex-wrap:wrap;padding:4px 10px}
+#app.dobbymode .jobs .li button.row{flex:1 1 140px;min-width:0;justify-content:flex-start;text-align:left;gap:8px;border:0;background:none;padding:8px 4px;overflow-wrap:break-word}
+#app.dobbymode .jobs .li button.mv{width:44px;padding:0;font-size:20px}
+#app.dobbymode .jobs .li.done{flex-direction:column;align-items:stretch;padding:4px 10px}
+#app.dobbymode .jobs .li.done button.row{flex:none;justify-content:space-between}
+#app.dobbymode .jobs .li.done button.row>span{min-width:0;overflow-wrap:break-word}
+#app.dobbymode .jobs .plan{margin:0}
 #app.dobbymode .jobs .upd{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--mu);font-size:13px;margin:4px 0 20px}
 #app.dobbymode .jobs .sk{background:var(--cd);height:90px;border-radius:14px;animation:j-shim .8s ease-in-out infinite alternate}
 @keyframes j-flash{0%,30%{box-shadow:0 0 0 2px var(--gd),0 0 24px #d4a53c66}100%{box-shadow:none}}

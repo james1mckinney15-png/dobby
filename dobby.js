@@ -50,8 +50,9 @@
   // This person's jobs (Undo on a change once live), then earlier talk. An idea not OK'd yet keeps its Yes / Change buttons in the talk.
   var WORD = { waiting: 'in line', held: 'in line', building: 'Dobby is building it', ready: 'built, going live', done: 'done', stuck: 'stuck, not done', live: 'live', undone: 'put back', refused: 'not done' };
   function jobsHtml() {
-    var a = tasks.slice(-8).reverse(); if (!a.length) return '';
-    return '<h3>Your jobs</h3>' + a.map(function (t) {
+    var a = tasks.slice(-8).reverse(), all = ME.jobsPage ? '<button data-show="1">All jobs</button>' : '';
+    if (!a.length) return all;
+    return '<h3>Your jobs</h3>' + all + a.map(function (t) {
       return '<div class="elc-card"><b>' + esc(t.title) + '</b> <span class="small">' + esc(WORD[t.s] || t.s) + '</span>' + (t.say ? '<div class="small">' + esc(t.say) + '</div>' : '') +
         ((t.s === 'live' || t.s === 'done') && OPEN[t.to] ? '<button data-open="' + esc(t.to) + '">Open it</button>' : '') +
         (t.undo ? '<button class="sec" data-undo="' + esc(t.id) + '">Undo</button>' : '') + '</div>';
@@ -168,7 +169,7 @@
     // The listener says this phone's key is not this app's: show the link box.
     if (m.t === 'wrongkey' && !DobbyLink.mine(m.re)) return;   // an old one replayed from the last 12 h (fresh install): not about this phone
     if (m.t === 'wrongkey' && ME.wrongkey) { badKey = true; draw(); return; }
-    if (ME.jobs && window.DobbyJobs && DobbyJobs.on(m)) { draw(); return; }
+    if ((ME.jobs || ME.jobsPage) && window.DobbyJobs && DobbyJobs.on(m)) { draw(); return; }
     if (m.t === 'wrongkey') { try { if (localStorage.getItem('mh-dobby-moved') === '1') { localStorage.setItem('mh-dobby-nocarry', localStorage.getItem('mh-dobby-key') || ''); localStorage.removeItem(CHAT); } localStorage.removeItem('mh-dobby-key'); localStorage.removeItem('mh-dobby-since'); localStorage.removeItem('mh-dobby-moved'); } catch (e) {} location.reload(); return; }
     // First answer after the wk-mh-9 carry-over: bring the old chat along once.
     if (ME.carry && m.t === 'tasks' && localStorage.getItem('mh-dobby-moved') === '1') {
