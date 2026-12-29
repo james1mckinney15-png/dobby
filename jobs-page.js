@@ -59,7 +59,7 @@
       setTimeout(function () { J.flash = ''; J.pre = ''; }, 2200);
     }
   }
-  P.hooks.changed = function () { if (showing() === 'jobs' && !typing()) draw(); };
+  P.hooks.changed = function () { if (showing() === 'jobs') { if (!typing()) draw(); } else if (window.DobbyPage) DobbyPage.refresh(); };
   // Finished jobs, a page at a time. from '' = the newest again.
   var doneT = 0;
   function moreDone(from) {

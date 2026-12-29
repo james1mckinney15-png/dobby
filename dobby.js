@@ -103,6 +103,7 @@
   function onCards(e) {
     var g = e.target.closest('[data-ga]'), p = e.target.closest('[data-p]'), pm = e.target.closest('[data-pm]'), px = e.target.closest('[data-px]'), op = e.target.closest('[data-open]');
     if (op) { openJob(op.getAttribute('data-open')); return; }
+    if (e.target.closest('[data-net]')) { e.stopPropagation(); retry(); return; }
     if (e.target.closest('[data-show]')) { location.hash = '#/jobs'; return; }
     if (g) { var k = g.getAttribute('data-ga'); if (k === 'back') guide = { step: Math.max(0, guide.step - 1), kind: guide.step > 1 ? guide.kind : '', proj: null }; else guide = { step: 1, kind: k, proj: null }; bubKey = ''; update(); return; }
     if (p || pm) { guide.proj = p ? PROJ.filter(function (x) { return x[0] === p.getAttribute('data-p'); })[0] : (function (n) { return ['mine', n, 'my ' + n + ' project']; })(myProj()[+pm.getAttribute('data-pm')]); guide.step = 2; bubKey = ''; update();
@@ -138,6 +139,22 @@
     // a half-typed message on the history sheet is never redrawn away
     var a = document.activeElement;
     if (force || !(a && a.closest('.elc-hb') && /^(TEXTAREA|INPUT)$/.test(a.tagName))) ec.refreshHistory();
+    netLine();
+  }
+  // Drew's castle: when the job list was last loaded (in the talk strip), or Can't connect with Try again above it.
+  function netLine() {
+    var P = window.JobsParts;
+    if (ME.who !== 'drew' || !P || !ec) return;
+    var j = P.jobs(), strip = ec.root.querySelector('.elc-last'), at = strip.querySelector('.elc-at'), bar = ec.root.querySelector('.elc-cant');
+    if (!at) { at = document.createElement('small'); at.className = 'elc-at'; strip.insertBefore(at, strip.lastChild); }
+    at.textContent = j && j.at ? 'Loaded ' + P.clock(j.at) : '';
+    var down = P.J.down || navigator.onLine === false;
+    if (down && !bar) { bar = document.createElement('div'); bar.className = 'elc-cant'; bar.innerHTML = '<span>Can\'t connect</span><button type="button" data-net="1">Try again</button>'; strip.parentNode.insertBefore(bar, strip); }
+    else if (!down && bar) bar.remove();
+  }
+  function retry() {
+    var P = window.JobsParts; P.J.down = false; draw();
+    (DobbyLink.ready() ? Promise.resolve() : DobbyLink.start().then(first)).then(function () { return P.ask(true); }).catch(function () { P.J.down = true; draw(); });
   }
 
   function draw(force) {
@@ -182,6 +199,8 @@
     save(); draw();
   });
 
+  window.addEventListener('online', function () { if (ME.who === 'drew' && window.JobsParts && DobbyLink.key()) retry(); else draw(); });
+  window.addEventListener('offline', function () { draw(); });
   window.DobbyPage = {
     refresh: function (force) { draw(force); },
     render: function (el, t) {
@@ -189,7 +208,7 @@
       openAt = chat.length; greet = pickGreeting();
       if (ec) { ec.destroy(); ec = null; }
       if (justLinked) { justLinked = false; toast('Linked to Dobby.'); }
-      if (DobbyLink.key() && !DobbyLink.ready()) DobbyLink.start().then(first);
+      if (DobbyLink.key() && !DobbyLink.ready()) DobbyLink.start().then(first).catch(function () { if (window.JobsParts) { JobsParts.J.down = true; draw(); } });
       else first();
       draw();
     }

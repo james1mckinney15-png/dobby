@@ -67,3 +67,7 @@ html.drew .safety,html.drew .tip,html.drew .tip.up,html.drew .tip.down{backgroun
 html.drew .tip{border-left:4px solid var(--accent)}html.drew .tip.up{border-left-color:var(--good)}html.drew .tip.down{border-left-color:var(--warn)}
 html.drew .seg{background:var(--card)}html.drew .seg button.on{color:var(--on)}
 html.drew .toast{bottom:calc(84px + var(--safe-b))}
+/* castle: when last loaded (in the talk strip), Can't connect above it */
+html.drew .elc-at{flex:none;font-size:11px;color:var(--muted);white-space:nowrap}
+html.drew .elc-cant{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 14px;background:var(--card);border-top:1px solid var(--line);color:var(--over,#ff8a7a);font-size:14px}
+html.drew .elc-cant button{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:var(--accent);color:var(--on);font-weight:600}
