@@ -5,15 +5,18 @@
   function buzz() { try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {} }
 
   // ---------- Back: to the screen he came from ----------
-  var trail = [location.hash];
+  // Each history entry carries its depth, so going A, B, A and then Back returns to B. The app's replaceState(null) keeps it.
+  var put = history.replaceState.bind(history);
+  history.replaceState = function (s, title, url) { return put(s == null ? history.state : s, title, url); };
+  var depth = (history.state && history.state.dd) || 0;
+  put({ dd: depth }, '');
   var back = document.createElement('button');
   back.type = 'button'; back.id = 'backBtn'; back.setAttribute('aria-label', 'Back');
   back.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  back.addEventListener('click', function () { buzz(); if (trail.length > 1) history.back(); else location.hash = '#/dobby'; });
+  back.addEventListener('click', function () { buzz(); if (depth > 0) history.back(); else location.hash = '#/dobby'; });
   document.body.appendChild(back);
   window.addEventListener('hashchange', function () {
-    var h = location.hash;
-    if (trail.length > 1 && trail[trail.length - 2] === h) trail.pop(); else if (trail[trail.length - 1] !== h) trail.push(h);
+    if (history.state && typeof history.state.dd === 'number') depth = history.state.dd; else put({ dd: ++depth }, '');
     shut();
   });
 
