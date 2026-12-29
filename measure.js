@@ -183,7 +183,7 @@
   function render() {
     var main = $('#main');
     main.innerHTML = '<div class="hl ms"><h1>Measurements</h1>' +
-      '<section class="ms-dobby"><h2>🧝 Body</h2><div id="msRead" class="ms-grid"></div></section>' +
+      '<section class="ms-dobby"><h2>' + ((window.ME && ME.icon) || '🧝') + ' Body</h2><div id="msRead" class="ms-grid"></div></section>' +
       '<section id="msWaist" class="ms-waist"><h2 id="msWaistT">Waist</h2><div class="ms-card"><p id="msHow">Midway between bottom rib and hip bone, after breathing out</p>' +
       '<div class="ms-add"><label>Inches<input id="msWa" inputmode="decimal" maxlength="5" autocomplete="off"></label></div><div id="msGraph"></div></div></section>' +
       '<section><h2>Weigh in</h2><div class="ms-card ms-add"><label>Pounds<input id="msW" inputmode="decimal" maxlength="5" autocomplete="off"></label><label>Date<input id="msD" type="date" value="' + today() + '" max="' + today() + '"></label></div></section>' +

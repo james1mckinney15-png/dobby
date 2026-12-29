@@ -340,3 +340,10 @@ html[data-tod] #app:not(.dobbymode) #rail .navsec{background:var(--dk2);color:#d
 .lbox img{flex:1;min-height:0;width:100%;object-fit:contain}
 .lbox .acts{display:flex;gap:10px}
 .lbox .acts>*{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#1b1e2b;border:1px solid #2a2d3a;color:#e9ebf2;font:inherit;text-decoration:none}
+/* loaded time and the planner's "Can't connect" (2026-12-29) */
+#app.tabmode #main{padding-bottom:calc(18px + var(--safe-b))}
+#app.tabmode .tabframe{min-height:0}
+#loadedAt{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(3px + var(--safe-b) + var(--mhr,0px));z-index:24;font-size:11px;line-height:1.2;color:var(--muted);white-space:nowrap;pointer-events:none}
+body:has(#app.dobbymode) #loadedAt,body:has(#app.navopen) #loadedAt,body.typing #loadedAt,body:has(.sheet:not([hidden])) #loadedAt,body:has(.timer) #loadedAt{display:none}
+.tabfail{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);z-index:2}
+.tabfail button{min-height:44px;padding:0 20px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-weight:600}

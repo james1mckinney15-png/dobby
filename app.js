@@ -56,7 +56,7 @@
   // The Health menu shows only these two; the other pages above keep their routes (and titles) but left the menu.
   var PAGES = [['hlog', '📖', 'Workout log'], ['measure', '⚖️📏', 'Measurements']];
   // One Dobby app (ticket 1909 part 4): Meals and Budget are built-in tabs next to the Health pages, all from the three-line menu.
-  var ME = window.ME, JOBS = !!(ME.jobs && window.DobbyJobs), DOBBY = ['dobby', '🧝', 'Dobby'];
+  var ME = window.ME, JOBS = !!(ME.jobs && window.DobbyJobs), DOBBY = ['dobby', ME.icon || '🧝', 'Dobby'];
   var EMB = !!window.EMB; // ?owner=drew: only the Workout pages, no chat, no Meals or Budget
   // The planner page's own sections (its TABS / PTABS keys), shown inside the app; def = the one a bare #/meals or #/budget opens.
   var SECS = {
@@ -133,7 +133,7 @@
       if (opts.letters !== false && L !== last) { out += '<div class="lletter">' + esc(L) + '</div>'; last = L; }
       out += '<a href="#/' + base + '/' + e.id + '" data-n="' + esc(e.name.toLowerCase()) + '" class="' + (e.id === active ? 'on' : '') + '">' + esc(e.name) + (opts.note ? '<small>' + esc(opts.note(e)) + '</small>' : '') + '</a>';
     });
-    return out || '<div class="empty small">None yet.</div>';
+    return out || '<div class="empty small">Nothing here</div>';
   }
 
   // ---------- exercise page (right side) ----------
@@ -338,7 +338,7 @@
     if (ex) { $('#main').innerHTML = '<a class="small" href="#/area/' + aid + '">‹ ' + esc(a.name) + '</a>' + exerciseHTML(ex); mountExercise(ex); return; }
     function row(e) { return '<div class="card exrow">' + (e.img ? '<img data-img="' + e.img[1] + '" alt="">' : '') + '<div><a href="#/area/' + aid + '/' + e.id + '"><b>' + esc(e.name) + '</b></a><div class="muted small">' + esc(e.primary.map(gname).join(', ')) + ' · ' + esc(EQUIP[e.equip]) + (owned(e.equip) ? '' : ' (not in your equipment list)') + '</div></div></div>'; }
     $('#main').innerHTML = '<a class="small" href="#/quick">‹ Quick select</a><h1>' + esc(a.name) + '</h1><p>' + esc(a.groups.map(gname).join(', ')) + '.</p>' +
-      '<button class="btn" id="addAll">＋ Add all</button><h2>Workouts</h2>' + p.w.map(row).join('') + '<h2>Stretches</h2>' + (p.s.map(row).join('') || '<p class="muted">None for this area.</p>');
+      '<button class="btn" id="addAll">＋ Add all</button><h2>Workouts</h2>' + p.w.map(row).join('') + '<h2>Stretches</h2>' + (p.s.map(row).join('') || '<p class="muted">Nothing here</p>');
     $('#addAll').onclick = function () { addToPlanSheet(p.w.concat(p.s).map(function (e) { return e.id; })); };
   };
 
@@ -769,7 +769,7 @@
         '<div class="row" style="margin-top:10px"><a class="btn" href="#/do/d' + dow + '">' + (all ? 'Open again' : dd.n ? 'Continue ' + FULL[dow] + '\'s routine' : 'Start ' + FULL[dow] + '\'s routine') + '</a><a class="btn sec" href="#/plan/' + dow + '">Edit ' + FULL[dow] + '</a></div></div>';
     } else {
       var any = ORDER.some(function (d) { return dayItems(d).length; });
-      html += '<div class="card"><b>Nothing set for ' + FULL[dow] + 's.</b> ' + (any ? 'Rest is part of getting stronger.' : '') + '<p>' + (any ? 'Want a workout today? <a href="#/plan/' + dow + '">Set up ' + FULL[dow] + '</a> or do another day below.' : 'Set up a routine for each day you work out. Start with <a href="#/quick">Quick select</a> for a ready-made mix, or pick moves from the <a href="#/body">body map</a> or the A–Z lists, then tap “Add to my plan” and pick the day.') + '</p></div>';
+      html += '<div class="card"><b>Nothing here</b><div class="chips">' + (any ? '<a class="chip" href="#/plan/' + dow + '">Set up ' + FULL[dow] + '</a>' : '<a class="chip" href="#/quick">Quick select</a><a class="chip" href="#/body">Body map</a>') + '</div></div>';
     }
     var xToday = s.logs.filter(function (l) { return l.extra && (l.lateFor || l.date) === td; });
     if (xToday.length) html += '<div class="card"><b>Extra workouts today</b>' + xToday.map(function (l) { return '<div class="mv ok"><span class="mk">✓</span><span><a href="#/progress/' + encodeURIComponent(l.ex) + '">' + esc(l.name) + '</a><span class="small presc2">' + esc(xText(l)) + '</span></span></div>'; }).join('') + '<div class="muted small">Tap one to edit or delete it.</div></div>';
@@ -838,7 +838,7 @@
     var html = '<h1>My plan</h1>' +
       '<div class="chips">' + ORDER.map(function (k) { var n = dayItems(k).length; return '<a class="chip' + (k === d ? ' on' : '') + '" href="#/plan/' + k + '">' + DAYS[k] + (n ? ' (' + n + ')' : '') + '</a>'; }).join('') + '</div>' +
       '<div class="card"><h2 style="margin:4px 0">' + FULL[d] + '</h2><input id="dlabel" aria-label="Day name" value="' + esc(w.label || '') + '" placeholder="Day name…" style="width:100%;border:0;border-bottom:1px dashed #ccd;padding:6px 0;font-size:15px" aria-label="Name for ' + FULL[d] + '\'s routine">';
-    if (!shown.length) html += '<p>No moves on ' + FULL[d] + 's yet.</p><div class="chips"><a class="chip" href="#/quick">Quick select</a><a class="chip" href="#/body">Body map</a><a class="chip" href="#/workouts">A–Z lists</a></div>';
+    if (!shown.length) html += '<p>Nothing here</p><div class="chips"><a class="chip" href="#/quick">Quick select</a><a class="chip" href="#/body">Body map</a><a class="chip" href="#/workouts">A–Z lists</a></div>';
     html += w.items.map(function (it, ii) { var ex = BY[it.ex]; if (!ex || !current(it)) return ''; var r = rec(ex, it.sets, whenFor(d)); return '<div class="prow" data-i="' + ii + '"><div class="row" style="width:100%"><a style="flex:1;min-width:140px" href="#/' + (ex.kind === 'stretch' ? 'stretches' : 'workouts') + '/' + ex.id + '">' + esc(ex.name) + '</a><span class="row small">Sets <button class="btn sec sm" data-act="minus" aria-label="Fewer sets">−</button><b>' + it.sets + '</b><button class="btn sec sm" data-act="plus" aria-label="More sets">＋</button></span><button class="btn sec sm" data-act="up" aria-label="Move up">↑</button><button class="btn sec sm" data-act="down" aria-label="Move down">↓</button><button class="btn warn sm" data-act="rm" aria-label="Remove">✕</button></div><div class="small muted">Next: ' + esc(presc(ex, r)) + '</div></div>'; }).join('');
     html += '<div class="row" style="margin-top:10px">' + (shown.length ? '<a class="btn" href="#/do/d' + d + '">Start ' + FULL[d] + '</a>' : '') +
       (shown.length ? '<select id="copyto" class="btn sec" aria-label="Copy this routine to another day"><option value="">Copy to…</option>' + ORDER.filter(function (k) { return k !== d; }).map(function (k) { return '<option value="' + k + '">' + FULL[k] + '</option>'; }).join('') + '</select><button class="btn warn sm" data-act="clear">Clear ' + FULL[d] + '</button>' : '') + '</div></div>';
@@ -890,14 +890,14 @@
   V.progress = function (id) {
     var logged = {}; st().logs.forEach(function (l) { logged[l.ex] = 1; });
     var items = Object.keys(logged).map(function (k) { return BY[k]; }).filter(function (e) { return e && e.kind === 'workout'; }).sort(byName);
-    setList(items.length ? listItems(items, 'progress', id, { letters: false }) : '<div class="empty small">Log a workout to see it here.</div>');
+    setList(items.length ? listItems(items, 'progress', id, { letters: false }) : '<div class="empty small">Nothing here</div>');
     var main = $('#main'), ex = id && BY[id];
     var xl = {}; st().logs.forEach(function (l) { if (l.extra) { var o = xl[l.ex] || (xl[l.ex] = { id: l.ex, name: l.name, n: 0, last: '' }); o.n++; if (l.date >= o.last) { o.last = l.date; o.name = l.name || o.name; } } });
     if (id && /^x-/.test(id)) return extraPage(id);
     if (!ex) {
       var xs = Object.keys(xl).map(function (k) { return xl[k]; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
       main.innerHTML = '<h1>Tracking</h1>' + (items.length ? items.map(function (e) {
-        var r = rec(e); return '<div class="card"><a href="#/progress/' + e.id + '"><b>' + esc(e.name) + '</b></a><div class="' + tipClass(r) + '">' + esc(r.msg) + '</div></div>'; }).join('') : xs.length ? '' : '<div class="empty">Nothing logged yet.</div>') +
+        var r = rec(e); return '<div class="card"><a href="#/progress/' + e.id + '"><b>' + esc(e.name) + '</b></a><div class="' + tipClass(r) + '">' + esc(r.msg) + '</div></div>'; }).join('') : xs.length ? '' : '<div class="empty">Nothing here</div>') +
         (xs.length ? '<h2>Extra workouts</h2>' + xs.map(function (x) { return '<div class="card"><a href="#/progress/' + encodeURIComponent(x.id) + '"><b>' + esc(x.name) + '</b></a><div class="muted small">' + x.n + (x.n === 1 ? ' entry' : ' entries') + ', last ' + esc(niceDate(x.last)) + '</div></div>'; }).join('') : '');
       return;
     }
@@ -916,7 +916,7 @@
   // One extra workout's entries: edit the sets of any day, or delete an entry.
   function extraPage(id) {
     var main = $('#main'), logs = logsFor(id);
-    if (!logs.length) { main.innerHTML = '<h1>Tracking</h1><div class="empty">No entries for this workout. <a href="#/progress">Back to Tracking</a></div>'; return; }
+    if (!logs.length) { main.innerHTML = '<h1>Tracking</h1><div class="empty">Nothing here <a href="#/progress">Back</a></div>'; return; }
     var name = logs[logs.length - 1].name || 'Extra workout';
     main.innerHTML = '<h1>' + esc(name) + '</h1>' +
       '<h2>History</h2>' + logs.slice().reverse().map(function (l) { return '<div class="xent" data-id="' + l.id + '" style="border-bottom:1px solid #eef0f2;padding:6px 0"><div class="row small" style="justify-content:space-between"><span><b>' + esc(niceDate(l.lateFor || l.date)) + '</b>' + (l.off ? ' (felt off)' : '') + ' · ' + esc(xText(l)) + '</span><span class="row"><button class="btn sec sm" data-act="xedit">Edit</button><button class="btn warn sm" data-act="xdel">Delete</button></span></div><div class="xed"></div></div>'; }).join('') +
@@ -1147,14 +1147,32 @@
     fr = { el: $('#tabF'), url: u };
     loadSec(which, sec);
     $('#tabF').onload = function () { var l = $('#tabLoad'); if (l) l.remove(); };
-    if (!navigator.onLine) $('#tabLoad').textContent = name + ' needs signal. Dobby will open it when the phone is back online.';
   }
   // &t= is the open time: the frame is loaded again (new t) each time the app opens or comes back, so the planner shows fresh numbers.
   function loadSec(which, sec) {
     clearTimeout(fr.t);
     fr.which = which; fr.sec = sec; fr.at = Date.now(); fr.ready = fr.dirty = false; fr.src = null;
     fr.el.title = secOf(which, sec)[2];
-    fr.el.src = fr.url + (fr.url.indexOf('?') < 0 ? '?' : '&') + 'embed=1&tab=' + which + '&sec=' + sec + '&tod=' + tod() + '&t=' + fr.at;
+    fr.el.src = fr.url + (fr.url.indexOf('?') < 0 ? '?' : '&') + 'embed=1&tab=' + which + '&sec=' + sec + '&tod=' + tod() + (ME.who === 'drew' ? '&skin=drew' : '') + '&t=' + fr.at;
+    stamp(fr.at); watchFrame();
+  }
+  // No 'ready' from the planner in 30 s (or no signal): a plain line and Try again, never an endless wait.
+  function watchFrame() {
+    var me = fr; clearTimeout(me.err); frameOk();
+    var fail = function () {
+      if (fr !== me || me.ready || !document.contains(me.el) || $('#tabFail')) return;
+      var l = $('#tabLoad'); if (l) l.remove();
+      me.el.parentNode.insertAdjacentHTML('beforeend', '<div class="tabfail" id="tabFail"><p>Can\'t connect</p><button type="button">Try again</button></div>');
+      $('#tabFail button').onclick = function () { loadSec(me.which, me.sec); };
+    };
+    if (!navigator.onLine) fail(); else me.err = setTimeout(fail, 30000);
+  }
+  function frameOk() { var f = $('#tabFail'); if (f) f.remove(); }
+  // Small "when was this loaded" line, same spot on every page (CSS hides it where it does not belong).
+  function stamp(at) {
+    var el = $('#loadedAt');
+    if (!el) { el = document.createElement('div'); el.id = 'loadedAt'; document.body.appendChild(el); }
+    el.textContent = 'Loaded ' + new Date(at || Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   }
   // Another section: ask the open frame to switch. It answers {dobby:'sec'}; no answer in 1.5 s: load it fresh.
   function goSec(which, sec) {
@@ -1174,7 +1192,7 @@
     if (w !== f.contentWindow) return;
     if (d.dobby === 'dirty') { fr.dirty = !!d.on; return; }
     if (!secOf(d.tab, d.sec)) return;
-    if (d.dobby === 'ready') { fr.ready = true; fr.src = e.source; fr.origin = e.origin; }
+    if (d.dobby === 'ready') { fr.ready = true; fr.src = e.source; fr.origin = e.origin; clearTimeout(fr.err); frameOk(); }
     else if (fr.want && fr.want !== d.tab + '/' + d.sec) return;   // an older answer: a newer switch is on its way
     clearTimeout(fr.t); fr.want = '';
     if (fr.which === d.tab && fr.sec === d.sec && location.hash === '#/' + d.tab + '/' + d.sec) return;
@@ -1194,7 +1212,7 @@
   function setTod() { var t = tod(); if (document.documentElement.dataset.tod !== t) document.documentElement.dataset.tod = t; }
   setTod(); setInterval(setTod, 300000);
   window.DobbyTod = tod;
-  V.dobby = function () { setList(null); if (window.DobbyPage) DobbyPage.render($('#main'), toast); else $('#main').innerHTML = '<p class="muted">Dobby did not load. Check your signal.</p>'; };
+  V.dobby = function () { setList(null); if (window.DobbyPage) DobbyPage.render($('#main'), toast); else { $('#main').innerHTML = '<div class="empty"><p>Can\'t connect</p><button type="button" class="btn">Try again</button></div>'; $('#main button').onclick = function () { location.reload(); }; } };
   // install link: #/key/<key> links this phone to Dobby, then opens the Dobby page
   V.key = function (k) { if (window.DobbyPage && /^[A-Za-z0-9_-]{40,}$/.test(k || '')) { DobbyPage.link(k); toast('Linked to Dobby.'); } location.replace('#/dobby'); };
 
@@ -1226,6 +1244,7 @@
     setTod();
     $('#app').classList.remove('navopen');
     renderRail(railKey);
+    if (!kept) stamp();
     V[v](parts[1], parts[2], parts[3]);
     $('#main').scrollTop = 0;
     // slide the new page in (CSS keyframe on transform/opacity; not View Transitions, which swallow taps)

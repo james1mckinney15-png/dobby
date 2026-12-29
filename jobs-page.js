@@ -23,7 +23,7 @@
     var m = $('#main'), jobs = P.jobs();
     if (!jobs) {
       var late = P.asked() && Date.now() - P.asked() > 20000;
-      m.innerHTML = '<h1>Jobs</h1><div class="jobs">' + (late ? '<div class="note">The Lenovo has not sent the job list yet. It may be asleep or out of messages for today.</div><div class="acts"><button class="sec" data-rf="1">Ask again</button></div>' : '<div class="sk"></div><div class="sk"></div>') + '</div>';
+      m.innerHTML = '<h1>Jobs</h1><div class="jobs">' + (late ? '<div class="note">The Lenovo has not sent the job list yet. It may be asleep or out of messages for today.</div><div class="acts"><button class="sec" data-rf="1">Try again</button></div>' : '<div class="sk"></div><div class="sk"></div>') + '</div>';
       clearTimeout(draw.k); if (!late) draw.k = setTimeout(function () { if (!P.jobs() && showing() === 'jobs') draw(); }, 21000);
       return;
     }

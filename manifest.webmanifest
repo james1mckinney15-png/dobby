@@ -1,11 +1,11 @@
-﻿{
+{
   "name": "Dobby",
   "short_name": "Dobby",
   "start_url": "./index.html#/talk",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#12161f",
-  "theme_color": "#1d2330",
+  "background_color": "#15121f",
+  "theme_color": "#15121f",
   "launch_handler": {"client_mode": "focus-existing"},
   "icons": [
     {"src": "icon-48.png", "sizes": "48x48", "type": "image/png"},

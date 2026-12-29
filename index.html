@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#20384f">
-<meta name="app-version" content="dobby-26">
+<meta name="app-version" content="dobby-27">
 <meta name="app-clean" content="dobby-chat">
 <meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -56,5 +56,6 @@ if (EMB) { var vm = document.querySelector('meta[name=app-version]'); if (vm) vm
 <script src="hlog.js"></script>
 <script src="measure.js"></script>
 <script src="app.js"></script>
+<script>if (!EMB && window.ME && ME.who === 'drew') inc('drew.js');</script>
 </body>
 </html>

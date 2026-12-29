@@ -1,0 +1,69 @@
+/* Drew's app only (not synced): the castle's dark look at every hour, press and hover feel, Back button and wheel. */
+html.drew,html.drew[data-tod]{--bg:#15121f;--card:#221d30;--text:#efe6d2;--muted:#b3a890;--line:#3a3350;--accent:#d9a441;--accent2:#ff8a7a;--good:#5fbf86;--warn:#e0a84a;--on:#1a1408;--dk:#15121f;--dk2:#221d30;--in:#181426;color-scheme:dark;background:#15121f}
+html.drew body,html.drew[data-tod] body,html.drew[data-tod] #app:not(.dobbymode),html.drew body:has(#app.dobbymode){background:var(--bg);color:var(--text)}
+html.drew #app.dobbymode{--pg:#15121f;--cd:#221d30;--bd:#3a3350;--gd:#d9a441;--gn:#5fbf86;--tx:#efe6d2;--mu:#b3a890}
+html.drew *{scrollbar-color:var(--line) transparent}
+
+/* surfaces */
+html.drew #list,html.drew .lhead,html.drew .card,html.drew .chip,html.drew .wd,html.drew .offbox,html.drew #main a.cald,html.drew .sheet>div,html.drew .ms-card,html.drew .hl-menu{background:var(--card);color:var(--text);border-color:var(--line)}
+html.drew input:not([type=checkbox]):not([type=radio]):not([type=range]),html.drew select,html.drew textarea,html.drew .hl-set input,html.drew .hl-set select,html.drew .hl-search input,html.drew .hl-diff select,html.drew .ms input,html.drew .ms select{background:var(--in);color:var(--text);border-color:var(--line)}
+html.drew input::placeholder,html.drew textarea::placeholder{color:var(--muted)}
+html.drew svg.chart,html.drew .ms-graph{background:var(--in)}
+html.drew #c3d{background:radial-gradient(#3a3350,#15121f)}
+/* drawings and photos of moves stay on parchment so their dark lines read */
+html.drew .panel,html.drew .anim,html.drew .exrow img,html.drew .hl-block img{background:#efe6d2;color:#1a1408;border-color:var(--line)}
+html.drew .panel figcaption{color:#1a1408}
+html.drew #list a,html.drew .pmove,html.drew .mv,html.drew .prow,html.drew .mrow,html.drew table.sets td,html.drew [style*="#eef0f2"]{border-color:var(--line)!important}
+html.drew .done-set,html.drew .wd.done,html.drew .chg,html.drew .qcard{background:#1f3129;color:var(--text)}
+html.drew .wd.part,html.drew .chg.down,html.drew .tip{background:#33291a;color:var(--text)}
+html.drew .wd.skip,html.drew .wd .small,html.drew .mv .mk,html.drew table.sets.uni td.sd,html.drew .presc2{color:var(--muted)}
+html.drew .good,html.drew .mv.ok .mk{color:var(--good)}
+html.drew .qcard{border-color:var(--good)}
+html.drew .chip.p,html.drew #list a.on{background:#352d4a;color:var(--text);border-color:var(--accent)}
+
+/* gold buttons, dark words on them */
+html.drew .btn,html.drew .chip.on,html.drew #main a.chip.on,html.drew #main a.btn,html.drew .tabfail button,html.drew .tabmiss button{background:var(--accent);color:var(--on);border-color:var(--accent)}
+html.drew .btn.sec,html.drew #main a.btn.sec,html.drew .lhead button,html.drew .lhead .listbtn{background:var(--card);color:var(--accent);border:1px solid var(--line)}
+html.drew .btn.warn{background:#3a2028;color:var(--accent2);border:1px solid #6b3540}
+html.drew .tabmiss button{min-height:44px;padding:0 18px;border-radius:12px;border:0}
+html.drew .toast,html.drew .timer{background:var(--card);color:var(--text);border:1px solid var(--line)}
+html.drew #app:not(.dobbymode) #rail,html.drew[data-tod] #app:not(.dobbymode) #rail{background:var(--bg);color:var(--text)}
+
+/* the Dobby talk page */
+html.drew .elc,html.drew .elc-scene{background:var(--bg)}
+html.drew .elc-hb .m.me{background:#352d4a!important}
+html.drew #app.dobbymode .elc-last{background:#1b1728}
+html.drew #app.dobbymode.navopen .navlinks{background:#181426f5}
+html.drew #app.dobbymode .dmenubtn{background:#221d30dd}
+
+/* the page name shows once: the top button says only Menu */
+html.drew .navbtn .i,html.drew .navbtn .nt{display:none}
+html.drew .navbtn{width:auto;justify-content:center;min-width:96px}
+html.drew .navbtn .nm{font-size:15px}
+
+/* press and hover (VibeCam's feel): a short push with a shadow and a slight darkening; lists shift color on hover */
+html.drew button,html.drew .btn,html.drew .chip,html.drew #rail a,html.drew #list a,html.drew .wd,html.drew a.cald,html.drew .hl a,html.drew .card a,html.drew #wheel a{transition:transform .08s,box-shadow .08s,filter .12s,background-color .15s}
+html.drew #app button:active:not(:disabled),html.drew #app .btn:active:not(:disabled),html.drew #app .chip:active,html.drew #app #rail a:active,html.drew #app #list a:active,html.drew #app a.wd:active,html.drew #app a.cald:active,html.drew #app .hl a:active,html.drew #app .card a:active,html.drew .sheet button:active,html.drew #backBtn:active,html.drew #elfBtn:active,html.drew #wheel a:active{transform:translateY(1px) scale(.97);box-shadow:0 1px 1px rgba(0,0,0,.45);filter:brightness(.86)}
+@media (hover:hover){html.drew #app button:hover:not(:disabled),html.drew #app .chip:hover,html.drew #app .btn:hover:not(:disabled){filter:brightness(1.14)}
+  html.drew #app #list a:hover,html.drew #app #rail a:hover:not(.on),html.drew #app a.wd:hover,html.drew #app a.cald:hover,html.drew #app .hl .hl-row:hover,html.drew #app .pmove:hover{background:#352d4a}}
+html.drew input:focus,html.drew select:focus,html.drew textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px #d9a44140}
+
+/* bottom strip: nothing hides under Back or the Dobby button */
+html.drew #app:not(.dobbymode):not(.tabmode) #main,html.drew #app.dobbymode.jobsmode #main{padding-bottom:calc(92px + var(--safe-b))}
+html.drew #app.tabmode #main{padding-bottom:calc(78px + var(--safe-b))}
+html.drew #loadedAt{bottom:calc(8px + var(--safe-b))}
+
+#backBtn{position:fixed;left:14px;bottom:calc(16px + var(--safe-b));z-index:26;width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--accent);display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 3px 12px #0006}
+html.drew #elfBtn{z-index:29;background:var(--card);border:1px solid var(--accent);touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+html.drew #elfBtn svg{pointer-events:none}
+/* not on the castle, not under the open menu, a sheet or the keyboard */
+body:has(#app.dobbymode:not(.jobsmode)) #backBtn,body:has(#app.navopen) #backBtn,body:has(#app.navopen) #elfBtn,body:has(.sheet:not([hidden])) #backBtn,body.typing #backBtn,body:has(#app.dobbymode:not(.jobsmode)) #wheel{display:none}
+body:has(.timer) #backBtn{bottom:calc(76px + var(--safe-b))}
+#wheel{position:fixed;inset:0;z-index:28;touch-action:none}   /* over the planner frame too, so a tap anywhere closes */
+#wheel a{position:fixed;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;display:grid;grid-template-rows:62% 38%;justify-items:center;align-items:center;background:var(--card);border:1px solid var(--accent);color:var(--text);text-decoration:none;box-shadow:0 4px 14px #000a;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;overflow:hidden}
+#wheel a i{font-style:normal;font-size:24px;line-height:1;align-self:end}
+#wheel a span{font:600 11px/1 system-ui,sans-serif;white-space:nowrap;align-self:start;padding-top:2px}
+html.drew .safety,html.drew .tip,html.drew .tip.up,html.drew .tip.down{background:var(--card);color:var(--text);border-color:var(--line)}
+html.drew .tip{border-left:4px solid var(--accent)}html.drew .tip.up{border-left-color:var(--good)}html.drew .tip.down{border-left-color:var(--warn)}
+html.drew .seg{background:var(--card)}html.drew .seg button.on{color:var(--on)}
+html.drew .toast{bottom:calc(84px + var(--safe-b))}

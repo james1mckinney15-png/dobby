@@ -92,7 +92,7 @@
   function historyHtml() {
     return (ME.jobs && window.DobbyJobs ? DobbyJobs.top() : jobsHtml()) + '<h3>Talk</h3>' + (chat.length ? chat.map(function (c, i) {
       return '<div class="m ' + (c.w === 'me' ? 'me' : 'dob') + '">' + br(c.x) + '</div>' + (plan(c) ? conceptCard(c, i, !c.done) : '');
-    }).join('') : '<div class="empty">Nothing said yet.</div>');
+    }).join('') : '<div class="empty">Nothing here</div>');
   }
   function onSend(t0) {
     var t = guided(t0);
