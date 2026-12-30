@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dobby</title>
+<style>body{font:16px system-ui,sans-serif;margin:0;padding:40px 20px;text-align:center;color:#8a8f9c;background:transparent}</style>
+</head>
+<body>
+<p id="msg">Dobby is fetching the numbers...</p>
+<script>
+// The Budget and Meal plan tabs (Dec 30 2026). A script.google.com page inside a frame carries the phone's Google
+// sign-ins, and with a second account signed in Google refuses to open it. So this page of our own fetches the same
+// dashboard with no cookies at all (like the McKinney Finances page) and writes it here.
+// Only the family's own planner address is run: its SHA-256 is pinned below (the address itself is never in this code),
+// so a crafted link cannot make this page run someone else's script.
+(function () {
+  var PIN_HASH = '8b800d5492b0b31cbaf0e6b7db31a1643adc89ad85cd8d939d095c83ef85472d';
+  var msg = document.getElementById('msg');
+  var exec = '';
+  try { exec = decodeURIComponent((/[#&]u=([^&]+)/.exec(location.hash) || [])[1] || ''); } catch (e) {}
+  var q = new URLSearchParams(location.search), params = {};
+  ['embed', 'tab', 'sec', 'tod', 'skin'].forEach(function (k) { if (q.get(k)) params[k] = q.get(k); });
+
+  // Stands in for Apps Script's google.script.run, sent as {kind:'rpc', fn, args} with no cookies.
+  function shim(EXEC) {
+    function call(fn, args, ok, fail, user) {
+      fetch(EXEC, { method: 'POST', credentials: 'omit', redirect: 'follow', cache: 'no-store', body: JSON.stringify({ kind: 'rpc', fn: fn, args: args }) })
+        .then(function (r) { if (!r.ok) throw new Error('The budget script answered ' + r.status); return r.json(); })
+        .then(function (r) {
+          if (r && r.ok) { if (ok) ok(r.v, user); }
+          else { var e = new Error(r && r.error || 'Unknown problem'); if (fail) fail(e, user); else console.error(e); }
+        })
+        .catch(function (e) { e = e instanceof Error ? e : new Error(String(e)); if (fail) fail(e, user); else console.error(e); });
+    }
+    function runner(ok, fail, user) {
+      return new Proxy({}, { get: function (_, name) {
+        if (typeof name !== 'string' || name === 'then') return undefined;
+        if (name === 'withSuccessHandler') return function (h) { return runner(h, fail, user); };
+        if (name === 'withFailureHandler') return function (h) { return runner(ok, h, user); };
+        if (name === 'withUserObject') return function (o) { return runner(ok, fail, o); };
+        return function () { call(name, Array.prototype.slice.call(arguments), ok, fail, user); };
+      } });
+    }
+    window.google = { script: { run: runner(null, null, undefined),
+      host: { close: function () {}, setHeight: function () {}, setWidth: function () {}, editor: {} },
+      url: { getLocation: function (cb) { cb({ hash: '', parameter: {}, parameters: {} }); } } } };
+  }
+
+  // On a failure the app's own "Can't connect / Try again" shows after its wait; this line says why.
+  function fail(t) { msg.textContent = t; }
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(exec) || !window.crypto || !crypto.subtle) return fail('The planner link on this phone is not right.');
+  crypto.subtle.digest('SHA-256', new TextEncoder().encode(exec)).then(function (buf) {
+    var hex = Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    if (hex !== PIN_HASH) return fail('The planner link on this phone is not the family one.');
+    return fetch(exec, { method: 'POST', credentials: 'omit', redirect: 'follow', cache: 'no-store', body: JSON.stringify({ kind: 'rpc', fn: 'page', args: [params] }) })
+      .then(function (r) { if (!r.ok) throw new Error('The budget script answered ' + r.status); return r.json(); })
+      .then(function (r) {
+        if (!r || !r.ok || typeof r.html !== 'string') throw new Error(r && r.error || 'The budget script sent no page');
+        var head = '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+          '<script>(' + shim.toString() + ')(' + JSON.stringify(exec) + ');<\/script>';
+        document.open(); document.write(head + r.html); document.close();
+      });
+  }).catch(function (e) { fail('Dobby could not reach the budget just now (' + (e && e.message || e) + ').'); });
+})();
+</script>
+</body>
+</html>

@@ -1153,7 +1153,8 @@
     clearTimeout(fr.t);
     fr.which = which; fr.sec = sec; fr.at = Date.now(); fr.ready = fr.dirty = false; fr.src = null;
     fr.el.title = secOf(which, sec)[2];
-    fr.el.src = fr.url + (fr.url.indexOf('?') < 0 ? '?' : '&') + 'embed=1&tab=' + which + '&sec=' + sec + '&tod=' + tod() + (ME.who === 'drew' ? '&skin=drew' : '') + '&t=' + fr.at;
+    // frame.html (our own page) fetches the planner with no Google sign-ins, which is what breaks a direct script.google.com frame
+    fr.el.src = 'frame.html?embed=1&tab=' + which + '&sec=' + sec + '&tod=' + tod() + (ME.who === 'drew' ? '&skin=drew' : '') + '&t=' + fr.at + '#u=' + encodeURIComponent(fr.url);
     stamp(fr.at); watchFrame();
   }
   // No 'ready' from the planner in 30 s (or no signal): a plain line and Try again, never an endless wait.
@@ -1187,7 +1188,7 @@
   window.addEventListener('message', function (e) {
     var d = e.data, f = $('#tabF'), w = e.source, i;
     if (!f || !fr || fr.el !== f || !d || typeof d !== 'object' || !/^(ready|sec|dirty)$/.test(d.dobby)) return;
-    if (!/^https:\/\/([\w-]+\.)*googleusercontent\.com$/.test(e.origin) && e.origin !== 'https://script.google.com') return;
+    if (e.origin !== location.origin) return;
     for (i = 0; i < 5 && w && w !== f.contentWindow; i++) { if (w === w.parent) return; w = w.parent; }   // Google wraps the page in frames of its own
     if (w !== f.contentWindow) return;
     if (d.dobby === 'dirty') { fr.dirty = !!d.on; return; }
@@ -1309,8 +1310,17 @@
   }
   window.App = { route: route, BY: BY, toast: toast };   // before the first route: jobs.js and jobs-page.js use it
   route();
+  // One line in the planner sheet's Opens tab per app open: which app, its version (the sheet adds the time). Nothing in the background.
+  var loggedAt = 0;
+  function logOpen() {
+    var u = plannerUrl();
+    if (EMB || !u || !window.FitLink || !FitLink.okUrl(u) || Date.now() - loggedAt < 60000 || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+    loggedAt = Date.now();
+    fetch(u, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ kind: 'rpc', fn: 'logOpen', args: [{ who: ME.who, version: window.APP_VERSION || '' }] }) }).catch(function () { loggedAt = 0; });
+  }
   // Each time the app opens or comes back: send today's number to the meal planner, and show the Meals tab fresh.
   function onOpen() {
+    logOpen();
     if (window.FitLink) FitLink.send(true);
     var f = $('#tabF'); if (f && fr && fr.el === f && !fr.dirty && Date.now() - fr.at > 5000) loadSec(fr.which, fr.sec);   // unsaved edits stay put
   }
