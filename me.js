@@ -58,3 +58,7 @@ window.ME = {
   ]
 };
 try { localStorage.removeItem('dobby-tasks'); } catch (e) {}   // left over from dobby-19
+// His dated home plan in Health (plan.js, only in this app), added once hlog.js and app.js are in.
+if (window.document && document.addEventListener) document.addEventListener('DOMContentLoaded', function () {
+  ['plan-data.js', 'plan.js'].forEach(function (f) { var s = document.createElement('script'); s.src = f; s.async = false; document.body.appendChild(s); });
+});
