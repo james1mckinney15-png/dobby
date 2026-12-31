@@ -1,4 +1,4 @@
-/* Drew's app only (not synced): the castle's dark look at every hour, press and hover feel, Back button and wheel. */
+/* Both apps: the castle's dark look at every hour, press and hover feel, Back button and wheel. */
 html.drew,html.drew[data-tod]{--bg:#15121f;--card:#221d30;--text:#efe6d2;--muted:#b3a890;--line:#3a3350;--accent:#d9a441;--accent2:#ff8a7a;--good:#5fbf86;--warn:#e0a84a;--on:#1a1408;--dk:#15121f;--dk2:#221d30;--in:#181426;color-scheme:dark;background:#15121f}
 html.drew body,html.drew[data-tod] body,html.drew[data-tod] #app:not(.dobbymode),html.drew body:has(#app.dobbymode){background:var(--bg);color:var(--text)}
 html.drew #app.dobbymode{--pg:#15121f;--cd:#221d30;--bd:#3a3350;--gd:#d9a441;--gn:#5fbf86;--tx:#efe6d2;--mu:#b3a890}

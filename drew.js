@@ -1,4 +1,4 @@
-// Drew's app only (not synced): Back button bottom left, and the Dobby button with its elf head and wheel.
+// Both apps: Back button bottom left, and the Dobby button with its elf head and wheel.
 (function () {
   'use strict';
   var $ = function (s) { return document.querySelector(s); };

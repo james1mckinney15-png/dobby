@@ -47,6 +47,9 @@
     return '<div class="elc-card' + (act ? ' needs' : '') + '"><b>' + esc(p.title) + '</b><div class="small">' + br(p.plain) + '</div>' +
       (c.done ? '<div class="elc-note">' + esc(c.done) + '</div>' : act ? '<button data-yes="' + i + '">Yes, do it</button><button class="sec" data-fix="' + i + '">Change it</button>' : '') + '</div>';
   }
+  // Photos (photos.js, her app only): the small pictures she sent, and the card with the sets Dobby read from them.
+  function thumbs(c) { return (c.thumbs || []).map(function (u) { return /^data:image\//.test(u) ? '<img class="ph-s" src="' + esc(u) + '" alt="Photo sent">' : ''; }).join(''); }
+  function sets(c, i, act) { return window.DobbyPhotos ? DobbyPhotos.card(c, i, act) : ''; }
   // This person's jobs (Undo on a change once live), then earlier talk. An idea not OK'd yet keeps its Yes / Change buttons in the talk.
   var WORD = { waiting: 'in line', held: 'in line', building: 'Dobby is building it', ready: 'built, going live', done: 'done', stuck: 'stuck, not done', live: 'live', undone: 'put back', refused: 'not done' };
   function jobsHtml() {
@@ -92,7 +95,7 @@
   }
   function historyHtml() {
     return (ME.jobs && window.DobbyJobs ? DobbyJobs.top() : jobsHtml()) + '<h3>Talk</h3>' + (chat.length ? chat.map(function (c, i) {
-      return '<div class="m ' + (c.w === 'me' ? 'me' : 'dob') + '">' + br(c.x) + '</div>' + (plan(c) ? conceptCard(c, i, !c.done) : '');
+      return '<div class="m ' + (c.w === 'me' ? 'me' : 'dob') + '">' + br(c.x) + (c.thumbs ? '<br>' + thumbs(c) : '') + '</div>' + (plan(c) ? conceptCard(c, i, !c.done) : '') + sets(c, i, !c.wdone);
     }).join('') : '<div class="empty">Nothing here</div>');
   }
   function onSend(t0) {
@@ -101,6 +104,7 @@
       function () { if (ec && !ec.textarea.value) ec.textarea.value = t; });
   }
   function onCards(e) {
+    if (window.DobbyPhotos && DobbyPhotos.click(e, chat)) return;
     var g = e.target.closest('[data-ga]'), p = e.target.closest('[data-p]'), pm = e.target.closest('[data-pm]'), px = e.target.closest('[data-px]'), op = e.target.closest('[data-open]');
     if (op) { openJob(op.getAttribute('data-open')); return; }
     if (e.target.closest('[data-net]')) { e.stopPropagation(); retry(); return; }
@@ -122,6 +126,9 @@
     // Castle scene (castle.js); falls back to the elf lab if it didn't load.
     ec = ElfChat.mount(root, { scene: window.CastleLab, placeholder: 'Tell Dobby what you want', enterSends: false, mode: 'idle', onSend: onSend, history: historyHtml });
     ec.root.addEventListener('click', onCards);
+    if (window.DobbyPhotos) DobbyPhotos.attach(ec, { toast: function (x) { toast(x); }, chat: function () { return chat; }, save: save, draw: draw,
+      wait: function (id) { waiting[id] = Date.now(); setTimeout(draw, WAIT_MS + 50); },
+      said: function (x, t) { chat.push({ w: 'me', x: x, thumbs: t }); save(); draw(); } });
   }
   function update(force) {
     var ot = openTasks(), b = busy();
@@ -133,7 +140,7 @@
     var di = -1; for (var i = chat.length - 1; i >= openAt; i--) if (chat[i].w === 'dob') { di = i; break; }
     var key, html;
     if (b) { key = 'dots'; html = '<span class="elc-dots" aria-label="Dobby is thinking"><i></i><i></i><i></i></span>'; }
-    else if (di >= 0) { var c = chat[di]; key = 'm' + di + ':' + (c.done || ''); html = br(c.x) + (plan(c) ? conceptCard(c, di, true) : ''); }
+    else if (di >= 0) { var c = chat[di]; key = 'm' + di + ':' + (c.done || '') + (c.wdone || ''); html = br(c.x) + (plan(c) ? conceptCard(c, di, true) : '') + sets(c, di, !c.wdone); }
     else { key = 'g' + guide.step + (guide.proj ? guide.proj[0] : '') + ':' + needs(); html = guideHtml(); }
     if (key !== bubKey) { var quiet = bubKey && bubKey.split(':')[0] === key.split(':')[0]; bubKey = key; ec.bubble(html, { quiet: quiet }); }
     // a half-typed message on the history sheet is never redrawn away
@@ -141,10 +148,10 @@
     if (force || !(a && a.closest('.elc-hb') && /^(TEXTAREA|INPUT)$/.test(a.tagName))) ec.refreshHistory();
     netLine();
   }
-  // Drew's castle: when the job list was last loaded (in the talk strip), or Can't connect with Try again above it.
+  // The castle: when the job list was last loaded (in the talk strip), or Can't connect with Try again above it.
   function netLine() {
     var P = window.JobsParts;
-    if (ME.who !== 'drew' || !P || !ec) return;
+    if (!P || !ec) return;
     var j = P.jobs(), strip = ec.root.querySelector('.elc-last'), at = strip.querySelector('.elc-at'), bar = ec.root.querySelector('.elc-cant');
     if (!at) { at = document.createElement('small'); at.className = 'elc-at'; strip.insertBefore(at, strip.lastChild); }
     at.textContent = j && j.at ? 'Loaded ' + P.clock(j.at) : '';
@@ -192,14 +199,15 @@
     if (ME.carry && m.t === 'tasks' && localStorage.getItem('mh-dobby-moved') === '1') {
       try { if (!chat.length) chat = JSON.parse(localStorage.getItem('dobby-chat') || '[]').filter(function (c) { return c && c.x && !dropped(c); }); localStorage.setItem('mh-dobby-moved', '2'); } catch (e) {}
     }
+    if (window.DobbyPhotos && DobbyPhotos.on(m)) { draw(); return; }
     if (m.t === 'reply' && dropped({ w: 'dob', x: m.text })) { draw(); return; }
-    if (m.t === 'reply' || m.t === 'err' || m.t === 'note' || m.t === 'made') { chat.push({ w: 'dob', x: m.text, concept: m.concept || null, ticket: m.ticket || undefined, v: window.APP_VERSION || '' }); }
+    if (m.t === 'reply' || m.t === 'err' || m.t === 'note' || m.t === 'made') { chat.push({ w: 'dob', x: m.text, concept: m.concept || null, ticket: m.ticket || undefined, workout: m.workout || undefined, v: window.APP_VERSION || '' }); }
     // Newest list wins: a fresh install replays 12 h, and an old list can finish unsealing after the new answer.
     if (m.t === 'tasks' && (m._at || 0) >= tasksAt) { tasks = m.list || []; tasksAt = m._at || 0; }
     save(); draw();
   });
 
-  window.addEventListener('online', function () { if (ME.who === 'drew' && window.JobsParts && DobbyLink.key()) retry(); else draw(); });
+  window.addEventListener('online', function () { if (window.JobsParts && DobbyLink.key()) retry(); else draw(); });
   window.addEventListener('offline', function () { draw(); });
   window.DobbyPage = {
     refresh: function (force) { draw(force); },

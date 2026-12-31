@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#20384f">
-<meta name="app-version" content="dobby-31">
+<meta name="app-version" content="dobby-32">
 <meta name="app-clean" content="dobby-chat">
 <meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -29,6 +29,7 @@
 <div id="sheet" class="sheet" hidden></div>
 <div id="toast" class="toast" hidden></div>
 <script src="me.js"></script>
+<script src="look.js"></script>
 <script>
 // ?owner=drew is Drew's own Workout pages inside his Dobby: no chat, no update popup, no service worker (his Dobby does those).
 // ver.js does nothing without the app-version meta, so it is taken out for him.
@@ -51,11 +52,11 @@ if (EMB) { var vm = document.querySelector('meta[name=app-version]'); if (vm) vm
 <script src="fitlink.js"></script>
 <script src="health-sync.js"></script>
 <script src="body3d.js"></script>
-<script>if (!EMB) ['wire', 'link', 'castle', 'elf-lab', 'jobs', 'jobs-page', 'dobby'].forEach(function (f) { inc(f + '.js'); });</script>
+<script>if (!EMB) ['wire', 'link', 'castle', 'elf-lab', 'jobs', 'jobs-page', 'photos', 'dobby'].forEach(function (f) { inc(f + '.js'); });</script>
 <script src="hmath.js"></script>
 <script src="hlog.js"></script>
 <script src="measure.js"></script>
 <script src="app.js"></script>
-<script>if (!EMB && window.ME && ME.who === 'drew') inc('drew.js');</script>
+<script>if (!EMB) inc('drew.js');</script>
 </body>
 </html>

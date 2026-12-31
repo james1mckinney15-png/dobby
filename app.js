@@ -66,7 +66,7 @@
   function secOf(which, k) { return SECS[which] ? SECS[which].list.filter(function (s) { return s[0] === k; })[0] : null; }
   var HEALTH = PAGES.concat(MENU).map(function (m) { return m[0]; }).concat(['group', 'area', 'log', 'do']); // every route that belongs to Health
   function link(m, active) { return '<a href="#/' + m[0] + '" class="' + (m[0] === active ? 'on' : '') + '"><span class="i" aria-hidden="true">' + m[1] + '</span>' + m[2] + '</a>'; }
-  // Headings (Meals, Budget, Health, More apps) only fold open or shut, one at a time; the one holding the page showing now starts open.
+  // Headings (Meals, Budget, Health) only fold open or shut, one at a time; the one holding the page showing now starts open.
   function menuHtml(active, withDobby) {
     var pages = PAGES.map(function (m) { return link(m, active); }).join('');
     if (EMB) return '<div class="navlinks"><div class="navhd">Health</div>' + pages + '</div>';
@@ -76,8 +76,7 @@
     };
     return '<div class="navlinks">' + (withDobby ? link(DOBBY, active) : '') +
       Object.keys(SECS).map(function (w) { return fold(w, SECS[w].name, active.split('/')[0] === w, SECS[w].list.map(function (s) { return link([w + '/' + s[0], s[1], s[2]], active); }).join('')); }).join('') +
-      fold('workout', 'Health', HEALTH.indexOf(active) >= 0, pages) +
-      (ME.more.length ? fold('more', 'More apps', false, ME.more.map(function (n) { return '<span class="soon">' + esc(n) + '<em>Coming soon</em></span>'; }).join('')) : '') + '</div>';
+      fold('workout', 'Health', HEALTH.indexOf(active) >= 0, pages) + '</div>';
   }
   function wireMenu() {
     $$('#rail .navsec').forEach(function (b) {
@@ -1154,7 +1153,7 @@
     fr.which = which; fr.sec = sec; fr.at = Date.now(); fr.ready = fr.dirty = false; fr.src = null;
     fr.el.title = secOf(which, sec)[2];
     // frame.html (our own page) fetches the planner with no Google sign-ins, which is what breaks a direct script.google.com frame
-    fr.el.src = 'frame.html?embed=1&tab=' + which + '&sec=' + sec + '&tod=' + tod() + (ME.who === 'drew' ? '&skin=drew' : '') + '&t=' + fr.at + '#u=' + encodeURIComponent(fr.url);
+    fr.el.src = 'frame.html?embed=1&tab=' + which + '&sec=' + sec + '&tod=' + tod() + '&skin=drew' + '&t=' + fr.at + '#u=' + encodeURIComponent(fr.url);
     stamp(fr.at); watchFrame();
   }
   // No 'ready' from the planner in 30 s (or no signal): a plain line and Try again, never an endless wait.
