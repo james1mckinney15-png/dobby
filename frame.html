@@ -25,7 +25,10 @@
   // Stands in for Apps Script's google.script.run, sent as {kind:'rpc', fn, args} with no cookies.
   function shim(EXEC) {
     function call(fn, args, ok, fail, user) {
-      fetch(EXEC, { method: 'POST', credentials: 'omit', redirect: 'follow', cache: 'no-store', body: JSON.stringify({ kind: 'rpc', fn: fn, args: args }) })
+      // 45 s limit: a request that never answers must still end, or a "checking..." line stays up forever
+      var stop = window.AbortController ? new AbortController() : null, timer = stop && setTimeout(function () { stop.abort(); }, 45000);
+      fetch(EXEC, { method: 'POST', credentials: 'omit', redirect: 'follow', cache: 'no-store', signal: stop && stop.signal, body: JSON.stringify({ kind: 'rpc', fn: fn, args: args }) })
+        .finally(function () { clearTimeout(timer); })
         .then(function (r) { if (!r.ok) throw new Error('The budget script answered ' + r.status); return r.json(); })
         .then(function (r) {
           if (r && r.ok) { if (ok) ok(r.v, user); }
